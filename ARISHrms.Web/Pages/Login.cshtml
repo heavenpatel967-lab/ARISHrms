@@ -1,0 +1,26 @@
+@page
+@model LoginModel
+@{
+    ViewData["Title"] = "Sign in";
+}
+<div class="card" style="max-width:420px;margin:30px auto">
+    <h2>ARIS HRMS - sign in</h2>
+    @if (Model.Error != null)
+    {
+        <div class="flash err">@Model.Error</div>
+    }
+    <form method="post">
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+        <div style="margin-bottom:10px">
+            <input style="width:100%" type="text" name="userName" placeholder="User name" autocomplete="username" autocapitalize="none" required />
+        </div>
+        <div style="margin-bottom:12px">
+            <input style="width:100%" type="password" name="password" placeholder="Password" autocomplete="current-password" required />
+        </div>
+        <button class="btn" type="submit" style="width:100%">Sign in</button>
+    </form>
+    @if (Model.NeedsSetup)
+    {
+        <p class="muted" style="margin-top:14px">No users yet. <a href="/Setup">Create the first admin user</a> with the setup code from the office PC.</p>
+    }
+</div>

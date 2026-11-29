@@ -1,0 +1,7 @@
+@model List<SummaryDot>
+<div class="dots">
+    @foreach (var d in Model ?? new List<SummaryDot>())
+    {
+        <span class="dot" style="background:@Ui.Color(d.Color)" title="@d.Month"></span>
+    }
+</div>

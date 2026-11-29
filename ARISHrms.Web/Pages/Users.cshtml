@@ -1,0 +1,42 @@
+@page
+@model UsersModel
+@{
+    ViewData["Title"] = "Web users";
+}
+<div class="card">
+    <h2>Web users (@Model.All.Count)</h2>
+    <ul class="list">
+        @foreach (var u in Model.All)
+        {
+            <li>
+                <div class="row" style="justify-content:space-between">
+                    <div><b>@u.UserName</b> @if (u.Admin) { <span class="badge" style="background:#7C3AED">admin</span> }</div>
+                    @if (u.Id != Model.MyId)
+                    {
+                        <form method="post" asp-page-handler="Delete" class="inline" data-confirm="Delete user @(u.UserName)?">
+                            <input type="hidden" name="id" value="@u.Id" />
+                            <button class="btn small red" type="submit">Delete</button>
+                        </form>
+                    }
+                </div>
+                <form method="post" asp-page-handler="Reset" class="row" style="margin-top:6px">
+                    <input type="hidden" name="id" value="@u.Id" />
+                    <input class="grow" type="password" name="password" placeholder="New password for @u.UserName" autocomplete="new-password" required />
+                    <button class="btn small grey" type="submit">Set password</button>
+                </form>
+            </li>
+        }
+    </ul>
+</div>
+
+<div class="card">
+    <h2>Add a user</h2>
+    <form method="post" asp-page-handler="Add">
+        <div class="row">
+            <input class="grow" type="text" name="userName" placeholder="User name" autocapitalize="none" required />
+            <input class="grow" type="password" name="password" placeholder="Password (8+ characters)" autocomplete="new-password" required />
+        </div>
+        <label class="chk" style="margin:10px 0"><input type="checkbox" name="admin" value="true" /> Admin (can add / remove users)</label>
+        <button class="btn green" type="submit">➕ Add user</button>
+    </form>
+</div>

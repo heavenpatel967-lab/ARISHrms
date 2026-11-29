@@ -1,0 +1,20 @@
+@model TrackRecordView
+@{
+    var s = Model.Data.Leaves ?? new MonthlyLeaveSummary();
+}
+<div class="row" style="justify-content:space-between">
+    <h2 style="margin:0">Leaves - last 6 months</h2>
+    <a class="btn small light" href="/LeaveMarks/@Uri.EscapeDataString(Model.EmpCode)">✏️ Edit</a>
+</div>
+<table class="t" style="margin-top:6px">
+    <tr><th>Month</th><th>Informed</th><th>Without informing</th></tr>
+    @foreach (var m in s.Months)
+    {
+        <tr>
+            <td>@m.Label</td>
+            <td style="color:@Ui.Color(m.InformedColor);font-weight:@(m.Informed > 0 ? "700" : "400")">@m.InformedText</td>
+            <td style="color:@Ui.Color(m.UninformedColor);font-weight:@(m.Uninformed > 0 ? "700" : "400")">@m.UninformedText</td>
+        </tr>
+    }
+</table>
+<div class="muted" style="margin-top:6px">@s.Text · @s.Source · unmarked absent days count as informed</div>

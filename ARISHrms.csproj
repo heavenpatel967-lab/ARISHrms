@@ -6,6 +6,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <!-- the phone / web version lives in its own project in this folder - keep it out of the desktop build -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);ARISHrms.Web\**;publish-web\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

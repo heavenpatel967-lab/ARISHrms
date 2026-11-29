@@ -1,0 +1,64 @@
+@page "{code?}"
+@model LoansModel
+@{
+    var d = Model.Data;
+    var e = d.Emp;
+    var s = d.Summary;
+    string ec = Uri.EscapeDataString(e.EmpCode);
+    ViewData["Title"] = "Loans · " + AppData.OrDash(e.FullName);
+    var tr = new TrackRecordView { EmpCode = e.EmpCode, Data = TrackRecordData.For(e.EmpCode), ReturnUrl = Model.ReturnUrl };
+}
+
+<div class="card">
+    <div class="row" style="justify-content:space-between">
+        <div><b>@e.DisplayName</b></div>
+        <a class="btn small light" href="/Employees?go=loans">Change</a>
+    </div>
+</div>
+
+<div class="kpis" style="margin-bottom:12px">
+    <div class="kpi dark"><div class="l">Total loan given</div><div class="v">@Ui.Money(s?.TotalApproved ?? 0)</div></div>
+    <div class="kpi dark"><div class="l">Total EMI (recovered)</div><div class="v">@Ui.Money(s?.TotalRecovered ?? 0)</div></div>
+    <div class="kpi red"><div class="l">Outstanding</div><div class="v">@Ui.Money(s?.Outstanding ?? 0)</div></div>
+    <div class="kpi"><div class="l">Repayment health</div><div class="v">@(s?.MonthsPaid ?? 0) / @(s?.MonthsTotal ?? 0) Paid</div>
+        <div class="dots">
+            @foreach (var dot in s?.Last6 ?? new List<HealthDot>())
+            {
+                <span class="bar" style="background:@(dot.Good ? "#27AE60" : "#E74C3C")" title="@(dot.Month): @(dot.Good ? "EMI deducted" : "EMI missed")"></span>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Monthly loan &amp; deduction timeline</h2>
+    <div class="scroll">
+        <table class="t">
+            <tr><th>Month / Year</th><th>Pending loan</th><th>EMI deducted</th></tr>
+            @if (s == null || s.Ledger.Count == 0)
+            {
+                <tr><td colspan="3" class="muted">No loan activity.</td></tr>
+            }
+            else
+            {
+                foreach (var row in s.Ledger)
+                {
+                    <tr>
+                        <td>@row.MonthYear</td>
+                        <td>@(row.PendingLoanAmount.HasValue ? Ui.Money(row.PendingLoanAmount.Value) : "-")</td>
+                        <td style="@(row.EmiDeducted.HasValue ? "color:#C0392B;font-weight:700" : "")">@(row.EmiDeducted.HasValue ? Ui.Money(row.EmiDeducted.Value) : "-")</td>
+                    </tr>
+                }
+            }
+        </table>
+    </div>
+    <div class="muted" style="margin-top:8px">@d.Info</div>
+</div>
+
+<div class="row" style="margin-bottom:12px">
+    <a class="btn green" href="/Loans/@(ec)?handler=Excel">📊 Export to Excel</a>
+    <a class="btn red" href="/Report/loans/@ec">🖨️ Print / PDF</a>
+    <a class="btn light" href="/Employee/@ec">360 profile</a>
+</div>
+
+<partial name="_TrackRecord" model="tr" />

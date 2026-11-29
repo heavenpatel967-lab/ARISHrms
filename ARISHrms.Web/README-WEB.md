@@ -1,0 +1,109 @@
+# ARIS HRMS on your phone (web version)
+
+`ARISHrms.Web` is a second program that runs on the **same office PC** as the desktop app and opens
+in any phone browser (Android or iPhone). It works on the **same `ArisHRMS.db`**: there is no copy and no syncing.
+Anything you change on the phone is in the desktop app straight away, and the other way round.
+
+It reuses the desktop app's own code (`SERVICES`, `MODELS`, `DATA`), so every total, colour and verdict is
+calculated exactly the same way.
+
+The only change it makes to the database is one new table, `WebUsers`, for the phone logins.
+The desktop app ignores that table.
+
+## Stage 1 (this version)
+
+- **Sign-in:** users with passwords. An admin can add and remove users, and everyone can change their own password.
+- **Employee Master:**
+  - Search and filters: department, designation, category, active / left.
+  - Tap to call, plus a WhatsApp button.
+  - Edit name, phone, Aadhar and village.
+  - Department-wise Excel export.
+- **360 profile:** financial summary, advance-taken dots, leave months, village visit history and track record, with a printable report.
+- **Advance Ledger:**
+  - Latest month first.
+  - Tick or untick, change the taken date, add an advance on any date, set the monthly limit.
+  - After each change the page comes back to the row you changed.
+  - Excel export, and Print / PDF.
+- **Loan Ledger:** summary, repayment dots, monthly timeline, Excel export, Print / PDF.
+- **Track record on every ledger:** good / bad remarks (add / delete), village-leave dots, and the verdict.
+- **Informed / without-informing leaves:** edited month by month, the same as **Edit** on the PC.
+
+Coming in later stages: Village Visit / Leaves, Attendance & Punches, Late / Absent / History reports,
+monthly attendance summary, Dashboard, Document Manager, and the import buttons (DBF sync, phones, limits CSV).
+
+## 1. Build it (in Visual Studio, on your PC)
+
+Open `ARISHrms.slnx`. It now has two projects. To make the phone version, run this in a terminal in the repo folder:
+
+```
+dotnet publish ARISHrms.Web/ARISHrms.Web.csproj -c Release -r win-x64 --self-contained true -o publish-web
+```
+
+`--self-contained true` means the office PC needs nothing extra installed.
+Copy the `publish-web` folder to the office PC, for example to `C:\ARISHrmsWeb`.
+
+## 2. Point it at the database (office PC)
+
+1. Open `C:\ARISHrmsWeb\appsettings.json`.
+2. Set `DatabasePath` to the `ArisHRMS.db` that sits **next to the desktop ARISHrms.exe**, using double backslashes:
+
+   ```json
+   "DatabasePath": "C:\\ARISHrms\\ArisHRMS.db"
+   ```
+
+If the file isn't found, the program stops and says so. It never creates a new, empty database.
+
+**Back up `ArisHRMS.db` first, like for every update.**
+
+## 3. Start it and create the first user
+
+1. Double-click `ARISHrms.Web.exe`. A window opens with the text "ARIS HRMS web is running". Keep it open.
+2. On the office PC, open `http://localhost:5080` in a browser.
+3. Click **Create the first admin user**.
+4. Enter the setup code from `C:\ARISHrmsWeb\SETUP-CODE.txt` (it is also shown in the program window), then choose your user name and password.
+5. Add the other 3 people from **☰ → Web users**.
+
+**To start it automatically when Windows starts:**
+
+1. Press `Win + R`, type `shell:startup` and press Enter.
+2. Put a shortcut to `ARISHrms.Web.exe` in that folder.
+
+## 4. Use it from anywhere (free Cloudflare Tunnel)
+
+The program only listens on the PC itself (`localhost:5080`). Cloudflare Tunnel carries it to your phones
+over https, without opening any port on the router.
+
+1. **Create an account and add a domain.**
+   - Make a free Cloudflare account.
+   - Add a domain, or buy one in Cloudflare Registrar (about ₹800–1,000 a year).
+2. **Create the tunnel.**
+   - Go to **Zero Trust → Networks → Tunnels → Create a tunnel** and choose **Cloudflared**.
+   - On the office PC, run the Windows install command it shows. This installs `cloudflared` as a Windows service.
+3. **Add a public hostname** (for example `hrms.yourdomain.com`):
+   - Service: `HTTP`
+   - URL: `localhost:5080`
+4. **Recommended: an extra lock in front of the site.**
+   - Go to **Zero Trust → Access → Applications → Add → Self-hosted** and pick `hrms.yourdomain.com`.
+   - Add a policy that allows only your 3–4 email addresses.
+   - Each person then gets a one-time code by email before they even see the sign-in page.
+   - This is free for up to 50 users. Cloudflare asks for a card to verify the account, but doesn't charge for this.
+
+Cloudflare's guide: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
+
+## 5. Put it on the phone's home screen
+
+- **Android (Chrome):** open the site, then **⋮ → Add to Home screen**.
+- **iPhone (Safari):** open the site, then **Share → Add to Home Screen**.
+
+It then opens full screen like an app.
+
+## Good to know
+
+- **The PC must be on**, with `ARISHrms.Web.exe` running and the DBFS folder reachable.
+  The phone reads monsum.DBF and MONDATA.DBF through the PC, from the same folder the desktop app uses.
+- **Print / PDF on a phone:** open the report, tap **Print / Save as PDF**, then choose "Save as PDF" or share it.
+- **Security:**
+  - Passwords are stored as salted hashes.
+  - Five wrong passwords lock that user name for 15 minutes.
+  - Changing or resetting a password signs that user out on every phone.
+- **Using both at once:** both the desktop app and the phones can be used at the same time. SQLite waits a moment if both save in the same instant.

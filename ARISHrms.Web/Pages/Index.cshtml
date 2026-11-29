@@ -1,0 +1,28 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Home";
+}
+<form method="get" action="/Employees" class="card">
+    <div class="row">
+        <input class="grow" type="search" name="q" placeholder="🔍 Card no, code, name or phone" autocomplete="off" />
+        <button class="btn" type="submit">Search</button>
+    </div>
+</form>
+
+<div class="kpis" style="margin-bottom:12px">
+    <div class="kpi green"><div class="l">Active employees</div><div class="v">@Model.Active</div></div>
+    <div class="kpi dark"><div class="l">Left / inactive</div><div class="v">@Model.Left</div></div>
+</div>
+
+<div class="tiles">
+    <a class="tile" href="/Employees"><span>👥</span>Employee Master</a>
+    <a class="tile" href="/Employees?go=advances"><span>💵</span>Advance Ledger</a>
+    <a class="tile" href="/Employees?go=loans"><span>🏦</span>Loan Ledger</a>
+    <a class="tile" href="/Employees?status=inactive"><span>📞</span>Call old employees</a>
+</div>
+
+<p class="muted" style="margin-top:16px">
+    Same data as the ARIS HRMS desktop app on the office PC. Tip: use your browser's
+    "Add to Home screen" to open this like an app.
+</p>

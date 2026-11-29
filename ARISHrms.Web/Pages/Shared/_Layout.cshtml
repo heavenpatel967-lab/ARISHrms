@@ -1,0 +1,146 @@
+@{
+    bool signedIn = User.Identity?.IsAuthenticated == true;
+    bool isAdmin = User.HasClaim(WebUserStore.AdminClaim, "1");
+    string title = ViewData["Title"] as string ?? "ARIS HRMS";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0F172A" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ARIS HRMS" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon.svg" />
+    <title>@title - ARIS HRMS</title>
+    <style>
+        :root { --bg:#F1F5F9; --card:#fff; --ink:#0F172A; --muted:#64748B; --line:#E2E8F0; --blue:#2563EB; --green:#16A34A; --red:#DC2626; --amber:#F59E0B; }
+        * { box-sizing: border-box; }
+        html, body { margin:0; padding:0; background:var(--bg); color:var(--ink); font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size:15px; }
+        a { color:var(--blue); text-decoration:none; }
+        .top { position:sticky; top:0; z-index:10; background:#0F172A; color:#fff; display:flex; align-items:center; gap:10px; padding:10px 14px; padding-top:calc(10px + env(safe-area-inset-top)); }
+        .top .brand { font-weight:800; color:#38BDF8; font-size:17px; }
+        .top .title { flex:1; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .top details { position:relative; }
+        .top summary { list-style:none; cursor:pointer; padding:4px 10px; border:1px solid #334155; border-radius:8px; }
+        .top summary::-webkit-details-marker { display:none; }
+        .menu { position:absolute; right:0; top:38px; background:#fff; color:var(--ink); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.25); min-width:210px; padding:6px; }
+        .menu a, .menu button { display:block; width:100%; text-align:left; padding:10px 12px; border-radius:8px; color:var(--ink); background:none; border:0; font-size:15px; cursor:pointer; }
+        .menu a:hover, .menu button:hover { background:var(--bg); }
+        .menu .who { padding:8px 12px; color:var(--muted); font-size:13px; border-bottom:1px solid var(--line); margin-bottom:4px; }
+        main { max-width:1000px; margin:0 auto; padding:12px 12px 90px; }
+        .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+        .card h2 { margin:0 0 10px; font-size:16px; }
+        .muted { color:var(--muted); font-size:13px; }
+        .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+        .grow { flex:1; min-width:140px; }
+        .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; }
+        .kpi { background:#2563EB; color:#fff; border-radius:12px; padding:12px; }
+        .kpi .l { font-size:12px; opacity:.85; }
+        .kpi .v { font-size:20px; font-weight:800; margin-top:4px; }
+        .kpi.dark { background:#0F172A; } .kpi.red { background:#B91C1C; } .kpi.green { background:#15803D; }
+        .dots { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+        .dot { width:14px; height:14px; border-radius:50%; display:inline-block; }
+        .bar { width:18px; height:8px; border-radius:2px; display:inline-block; }
+        input, select, textarea { font-size:16px; padding:9px 10px; border:1px solid #CBD5E1; border-radius:8px; background:#fff; color:var(--ink); max-width:100%; }
+        input[type=checkbox], input[type=radio] { width:20px; height:20px; }
+        .btn { display:inline-block; border:0; border-radius:8px; padding:10px 14px; font-weight:700; font-size:14px; color:#fff; background:var(--blue); cursor:pointer; text-align:center; }
+        .btn.green { background:var(--green); } .btn.red { background:var(--red); } .btn.grey { background:#64748B; } .btn.purple { background:#7C3AED; } .btn.sky { background:#0EA5E9; }
+        .btn.light { background:#F1F5F9; color:#334155; border:1px solid var(--line); }
+        .btn.small { padding:6px 10px; font-size:13px; }
+        .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; color:#fff; }
+        .list { list-style:none; margin:0; padding:0; }
+        .list li { border-bottom:1px solid var(--line); padding:10px 2px; }
+        .list li:last-child { border-bottom:0; }
+        table.t { width:100%; border-collapse:collapse; font-size:14px; }
+        table.t th { text-align:left; color:var(--muted); font-weight:600; font-size:12px; padding:6px 4px; border-bottom:1px solid var(--line); }
+        table.t td { padding:7px 4px; border-bottom:1px solid var(--line); vertical-align:middle; }
+        .scroll { overflow-x:auto; }
+        .flash { padding:10px 12px; border-radius:10px; margin-bottom:12px; font-weight:600; }
+        .flash.ok { background:#DCFCE7; color:#166534; } .flash.err { background:#FEE2E2; color:#991B1B; }
+        .verdict { padding:4px 12px; border-radius:999px; color:#fff; font-weight:800; font-size:13px; display:inline-block; }
+        .remark { border-radius:10px; padding:8px 10px; margin-bottom:6px; display:flex; gap:8px; align-items:flex-start; }
+        .tiles { display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; }
+        .tile { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 14px; font-weight:700; color:var(--ink); }
+        .tile span { display:block; font-size:26px; margin-bottom:6px; }
+        .ledger { border:1px solid var(--line); border-radius:10px; padding:10px; margin-bottom:8px; background:#fff; scroll-margin-top:70px; }
+        .ledger:target { outline:3px solid #93C5FD; }
+        .nav { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--line); display:flex; z-index:10; padding-bottom:env(safe-area-inset-bottom); }
+        .nav a { flex:1; text-align:center; padding:8px 0 10px; color:#334155; font-size:12px; font-weight:600; }
+        .nav a span { display:block; font-size:20px; }
+        form.inline { display:inline; margin:0; }
+        label.chk { display:flex; gap:8px; align-items:center; }
+        @@media (min-width: 760px) { .tiles { grid-template-columns:repeat(4, 1fr); } }
+    </style>
+</head>
+<body>
+    <div class="top">
+        <a class="brand" href="/">ARIS</a>
+        <div class="title">@title</div>
+        @if (signedIn)
+        {
+            <details>
+                <summary>☰</summary>
+                <div class="menu">
+                    <div class="who">Signed in as @(User.Identity?.Name)</div>
+                    <a href="/">🏠 Home</a>
+                    <a href="/Employees">👥 Employee Master</a>
+                    <a href="/Employees?go=advances">💵 Advance Ledger</a>
+                    <a href="/Employees?go=loans">🏦 Loan Ledger</a>
+                    <a href="/Account">🔑 Change my password</a>
+                    @if (isAdmin)
+                    {
+                        <a href="/Users">🛡️ Web users</a>
+                    }
+                    <form method="post" asp-page="/Logout" class="inline">
+                        <button type="submit">🚪 Sign out</button>
+                    </form>
+                </div>
+            </details>
+        }
+    </div>
+
+    <main>
+        @if (TempData["Msg"] is string okMsg)
+        {
+            <div class="flash ok">@okMsg</div>
+        }
+        @if (TempData["Err"] is string errMsg)
+        {
+            <div class="flash err">@errMsg</div>
+        }
+        @RenderBody()
+    </main>
+
+    @if (signedIn)
+    {
+        <nav class="nav">
+            <a href="/"><span>🏠</span>Home</a>
+            <a href="/Employees"><span>👥</span>Employees</a>
+            <a href="/Employees?go=advances"><span>💵</span>Advances</a>
+            <a href="/Employees?go=loans"><span>🏦</span>Loans</a>
+        </nav>
+    }
+
+    <script>
+        // forms with data-confirm ask first; data-future asks before saving a date in the future
+        document.addEventListener('submit', function (e) {
+            var f = e.target, m = f.getAttribute('data-confirm');
+            if (m && !confirm(m)) { e.preventDefault(); return; }
+            if (f.hasAttribute('data-future')) {
+                var d = f.querySelector('input[name=date]');
+                var today = new Date(); today.setHours(0, 0, 0, 0);
+                if (d && d.value && new Date(d.value + 'T00:00:00') > today && !confirm('That date is in the future. Save it anyway?')) e.preventDefault();
+            }
+        });
+        // inputs with data-autosave save as soon as they change
+        document.addEventListener('change', function (e) {
+            if (e.target.hasAttribute && e.target.hasAttribute('data-autosave')) e.target.form.submit();
+        });
+    </script>
+</body>
+</html>

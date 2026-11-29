@@ -1,0 +1,65 @@
+@model TrackRecordView
+@{
+    var d = Model.Data;
+    // come back to this block after adding / deleting a remark
+    string back = (Model.ReturnUrl ?? "/").Contains('#') ? Model.ReturnUrl : (Model.ReturnUrl ?? "/") + "#track";
+}
+<div class="card ledger" id="track">
+    <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">Track record</h2>
+        <span class="verdict" style="background:@Ui.Color(d.Verdict.Color, "#64748B")">@d.Verdict.Text</span>
+    </div>
+    <div class="muted" style="margin-top:6px">@d.Verdict.Detail</div>
+    @if (d.Error != null)
+    {
+        <div class="flash err" style="margin-top:8px">@d.Error</div>
+    }
+
+    <div style="margin-top:12px">
+        <div class="row" style="justify-content:space-between"><b>Village leave record</b><span>@d.Leave.Text</span></div>
+        <partial name="_Dots" model="d.Leave.Dots" />
+        <div class="muted">green = back on time · yellow = up to 7 days late · red = more than 7 days late</div>
+    </div>
+
+    @if (Model.ShowLeaveMonths)
+    {
+        <div style="margin-top:14px">
+            <partial name="_LeaveMonths" model="Model" />
+        </div>
+    }
+
+    <h2 style="margin-top:16px">Remarks</h2>
+    @if (d.Remarks.Count == 0)
+    {
+        <div class="muted">No remarks yet.</div>
+    }
+    @foreach (var r in d.Remarks)
+    {
+        <div class="remark" style="background:@Ui.Color(r.Background, "#F8FAFC")">
+            <div class="grow">
+                <b style="color:@Ui.Color(r.Color)">@r.KindLabel</b> <span class="muted">@r.DateDisplay</span>
+                <div>@r.Text</div>
+            </div>
+            <form method="post" asp-page="/Remarks" asp-page-handler="Delete" class="inline" data-confirm="Delete this remark?">
+                <input type="hidden" name="code" value="@Model.EmpCode" />
+                <input type="hidden" name="id" value="@r.Id" />
+                <input type="hidden" name="returnUrl" value="@back" />
+                <button type="submit" class="btn small light" title="Delete">🗑</button>
+            </form>
+        </div>
+    }
+
+    <form method="post" asp-page="/Remarks" asp-page-handler="Add" style="margin-top:10px">
+        <input type="hidden" name="code" value="@Model.EmpCode" />
+        <input type="hidden" name="returnUrl" value="@back" />
+        <div class="row">
+            <input type="date" name="date" value="@AppData.Iso(DateTime.Today)" required />
+            <label class="chk"><input type="radio" name="kind" value="GOOD" checked /> <b style="color:#16A34A">GOOD</b></label>
+            <label class="chk"><input type="radio" name="kind" value="BAD" /> <b style="color:#DC2626">BAD</b></label>
+        </div>
+        <div class="row" style="margin-top:8px">
+            <input class="grow" type="text" name="text" maxlength="500" placeholder="Write a remark" required />
+            <button type="submit" class="btn">➕ Add remark</button>
+        </div>
+    </form>
+</div>

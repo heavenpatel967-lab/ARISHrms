@@ -30,6 +30,15 @@ namespace ARISHrms.Data
             }
         }
 
+        /// <summary>
+        /// Used only by the web / phone version, so it works on the desktop app's own ArisHRMS.db.
+        /// The desktop app never calls this, so its behaviour is unchanged.
+        /// </summary>
+        public static void UseDatabaseFile(string path)
+        {
+            _dbPath = Path.GetFullPath(path);
+        }
+
         public static string ConnectionString => $"Data Source={DbPath};";
 
         public static void Initialize()
