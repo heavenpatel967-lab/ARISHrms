@@ -374,3 +374,6 @@ DbfScanReport_*.txt
 # ARIS HRMS web: one-time setup code and local publish output
 SETUP-CODE.txt
 publish-web/
+
+ARISHrms.Web/keys/
+STARTUP-ERROR.txt
