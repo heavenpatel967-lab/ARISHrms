@@ -168,7 +168,10 @@ namespace ARISHrms.Web
         public static void CreateIfNoUsers()
         {
             if (WebUserStore.Count() > 0) { Clear(); return; }
-            Current = Convert.ToHexString(RandomNumberGenerator.GetBytes(4));
+
+            // keep the code that is already in the file: starting the program a second time (or as the service
+            // while the window is still open) must not leave the file showing a code the running copy doesn't know
+            Current = ReadFromFile() ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(4));
             File.WriteAllText(FilePath, "ARIS HRMS web - one-time setup code: " + Current + Environment.NewLine +
                                         "Open the web page, enter this code and create the first (admin) user." + Environment.NewLine);
             Console.WriteLine("No web users yet. One-time setup code: " + Current + "   (also saved in " + FilePath + ")");
@@ -178,8 +181,23 @@ namespace ARISHrms.Web
         {
             if (Current == null || string.IsNullOrWhiteSpace(code)) return false;
             byte[] a = System.Text.Encoding.UTF8.GetBytes(Current);
-            byte[] b = System.Text.Encoding.UTF8.GetBytes(code.Trim().ToUpperInvariant());
+            byte[] b = System.Text.Encoding.UTF8.GetBytes(Normalize(code));
             return CryptographicOperations.FixedTimeEquals(a, b);
+        }
+
+        /// <summary>Ignores spaces / dashes / letter case, and reads the letter O as the digit 0 (the code only has 0-9 and A-F).</summary>
+        private static string Normalize(string code) =>
+            new string((code ?? "").ToUpperInvariant().Where(c => !char.IsWhiteSpace(c) && c != '-').ToArray()).Replace('O', '0');
+
+        private static string ReadFromFile()
+        {
+            try
+            {
+                if (!File.Exists(FilePath)) return null;
+                var m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(FilePath), @"setup code:\s*([0-9A-F]{8})\b");
+                return m.Success ? m.Groups[1].Value : null;
+            }
+            catch { return null; }
         }
 
         public static void Clear()
