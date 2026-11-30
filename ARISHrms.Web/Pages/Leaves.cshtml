@@ -1,0 +1,120 @@
+@page "{code?}"
+@model LeavesModel
+@{
+    var e = Model.Emp;
+    ViewData["Title"] = e == null ? "Village Visit / Leaves" : "Leaves · " + AppData.OrDash(e.FullName);
+}
+
+<div class="card">
+    <div class="row" style="justify-content:space-between">
+        <b>@(e == null ? "No employee selected" : e.DisplayName)</b>
+        <a class="btn small light" href="/Employees?go=leaves">@(e == null ? "Pick employee" : "Change")</a>
+    </div>
+</div>
+
+@if (e != null)
+{
+    string ec = Uri.EscapeDataString(e.EmpCode);
+    <div class="card">
+        <h2>Record a village visit</h2>
+        <form method="post" asp-page-handler="Add" asp-route-code="@e.EmpCode">
+            <div class="row">
+                <label>Departure<br /><input type="date" name="departure" required /></label>
+                <label>Expected return<br /><input type="date" name="expected" required /></label>
+                <label>Actual return (optional)<br /><input type="date" name="actual" /></label>
+            </div>
+            <div class="row" style="margin-top:8px">
+                <input class="grow" type="text" name="notes" maxlength="500" placeholder="Reason / notes" />
+                <button class="btn" type="submit">💾 Save</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>Visits (@(Model.Visits.Count == 0 ? "none recorded" : Model.Visits.Count + " visit(s)"))</h2>
+        @foreach (var v in Model.Visits)
+        {
+            <div class="ledger">
+                <div class="row" style="justify-content:space-between">
+                    <b>@Ui.Date(v.DepartureDate) → @Ui.Date(v.ExpectedReturn)</b>
+                    <span class="muted">@v.Status</span>
+                </div>
+                <div style="margin-top:4px">
+                    Actual return:
+                    @if (v.ActualReturn.HasValue)
+                    {
+                        <b>@Ui.Date(v.ActualReturn.Value)</b>
+                    }
+                    else
+                    {
+                        <b style="color:#DC2626">Pending</b>
+                    }
+                    · Late days: <b style="color:@(v.LateDays > 0 ? "#DC2626" : "#16A34A")">@v.LateDays</b>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(v.ReasonNotes))
+                {
+                    <div class="muted">@v.ReasonNotes</div>
+                }
+                <div class="row" style="margin-top:8px">
+                    <form method="post" asp-page-handler="Return" asp-route-code="@e.EmpCode" class="row">
+                        <input type="hidden" name="id" value="@v.Id" />
+                        <input type="date" name="actual" value="@AppData.Iso(v.ActualReturn)" required />
+                        <button class="btn small" type="submit">Save return date</button>
+                    </form>
+                    <form method="post" asp-page-handler="Delete" asp-route-code="@e.EmpCode" class="inline" data-confirm="Are you sure you want to delete this village visit?">
+                        <input type="hidden" name="id" value="@v.Id" />
+                        <button class="btn small red" type="submit">🗑 Delete</button>
+                    </form>
+                </div>
+            </div>
+        }
+        <div class="row" style="margin-top:8px">
+            <a class="btn light" href="/Employee/@ec">360 profile</a>
+            <a class="btn light" href="/LeaveMarks/@ec">Informed / without informing</a>
+        </div>
+    </div>
+}
+
+<div class="card ledger" id="import">
+    <h2>📥 Import old village visits (CSV)</h2>
+    @if (Model.Preview != null)
+    {
+        var p = Model.Preview;
+        if (p.Rows.Count == 0)
+        {
+            <div class="flash err">
+                No records could be imported. Save the sheet as "CSV (Comma delimited)" with columns:
+                Card No, Departure, Expected Return, Actual Return, Remarks. @p.ColumnInfo
+            </div>
+            @if (p.SkippedLines.Count > 0)
+            {
+                <div class="muted">Rows with a card number but unreadable dates:<br />@string.Join(" · ", p.SkippedLines.Take(10))</div>
+            }
+        }
+        else
+        {
+            <p>
+                Found <b>@p.Rows.Count</b> village visit(s) for <b>@p.Rows.Select(r => r.EmpCode).Distinct().Count()</b> employee(s).
+                @if (p.Skipped > 0) { <span>@p.Skipped row(s) will be skipped (blank or unreadable dates).</span> }
+            </p>
+            <p class="muted">@p.ColumnInfo · Visits that are already saved are not added twice.</p>
+            @if (p.SkippedLines.Count > 0)
+            {
+                <details><summary class="muted">Skipped rows</summary><div class="muted">@string.Join(" · ", p.SkippedLines.Take(30))</div></details>
+            }
+            <form method="post" asp-page-handler="Import" asp-route-code="@(e?.EmpCode)" class="row" style="margin-top:8px">
+                <input type="hidden" name="token" value="@Model.PreviewToken" />
+                <button class="btn green" type="submit">Import now</button>
+                <a class="btn light" href="/Leaves/@(e == null ? "" : Uri.EscapeDataString(e.EmpCode))">Cancel</a>
+            </form>
+        }
+    }
+    else
+    {
+        <form method="post" asp-page-handler="Upload" asp-route-code="@(e?.EmpCode)" enctype="multipart/form-data" class="row">
+            <input class="grow" type="file" name="file" accept=".csv" required />
+            <button class="btn purple" type="submit">Check file</button>
+        </form>
+        <p class="muted">You see what will be imported before anything is saved.</p>
+    }
+</div>

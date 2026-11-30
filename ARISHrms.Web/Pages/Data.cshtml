@@ -1,0 +1,146 @@
+@page
+@model DataModel
+@{
+    ViewData["Title"] = "Data & Imports";
+}
+
+<div class="card ledger" id="sync">
+    <h2>📁 Sync DBFS Folder</h2>
+    <p class="muted" style="margin-top:0">The folder on the office PC that contains your .dbf files (mstsal, monsum, MONDATA ...).</p>
+    <form method="post" asp-page-handler="Scan" class="row">
+        <input class="grow" type="text" name="folder" value="@Model.Folder" placeholder="e.g. D:\EasyPay\DBFS" required />
+        <button class="btn" type="submit">Check folder</button>
+    </form>
+
+    @if (Model.ScanError != null)
+    {
+        <div class="flash err" style="margin-top:10px">@Model.ScanError</div>
+    }
+    @if (Model.Scan != null)
+    {
+        var s = Model.Scan;
+        <div style="margin-top:12px">
+            <div>DBF files found: <b>@s.Files.Count</b></div>
+            @if (s.Files.Count == 0)
+            {
+                <div class="flash err">No .dbf files were found in this folder or its subfolders.</div>
+            }
+            else if (Model.ScanEmployees == 0)
+            {
+                <div class="flash err">No file in this folder looks like an employee file, so nothing can be imported.</div>
+            }
+            else
+            {
+                <div>Files used: <b>@string.Join(" > ", s.SourceFiles.Select(f => f.FileName))</b></div>
+                <div>Employees in the files: <b>@Model.ScanEmployees</b></div>
+                @if (!string.IsNullOrEmpty(s.MappingSummary))
+                {
+                    <details><summary class="muted">Column mapping</summary><pre style="white-space:pre-wrap;font-size:12px">@s.MappingSummary</pre></details>
+                }
+
+                <form method="post" asp-page-handler="Sync" style="margin-top:10px">
+                    <input type="hidden" name="folder" value="@Model.Folder" />
+                    @if (Model.Stale.Count > 0)
+                    {
+                        <div class="flash err" style="background:#FEF3C7;color:#92400E">
+                            @Model.Stale.Count employee(s) already in this app are NOT in these files:
+                            @string.Join(", ", Model.Stale.Take(12))@(Model.Stale.Count > 12 ? ", ..." : "")
+                            <br />Employees that have village visits, documents, advance ticks or remarks are always kept.
+                        </div>
+                        <div class="row">
+                            <button class="btn green" type="submit" name="mode" value="keep">Keep them, only add / update</button>
+                            <button class="btn red" type="submit" name="mode" value="remove" data-confirm="Remove the employees that are not in the files?">Remove them</button>
+                            <a class="btn light" href="/Data">Cancel</a>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="row">
+                            <button class="btn green" type="submit" name="mode" value="keep">Sync now</button>
+                            <a class="btn light" href="/Data">Cancel</a>
+                        </div>
+                    }
+                </form>
+            }
+        </div>
+    }
+</div>
+
+<div class="card">
+    <h2>🔄 Single .DBF</h2>
+    <form method="post" asp-page-handler="SingleDbf" enctype="multipart/form-data" class="row">
+        <input class="grow" type="file" name="file" accept=".dbf" required />
+        <button class="btn grey" type="submit">Sync</button>
+    </form>
+</div>
+
+<div class="card ledger" id="phones">
+    <h2>📞 Import Phones (Excel)</h2>
+    @if (Model.PhonePlan != null)
+    {
+        var p = Model.PhonePlan;
+        <div class="muted">@p.ColumnInfo</div>
+        <table class="t" style="margin-top:6px">
+            <tr><td>Rows with a card number</td><td><b>@p.RowsRead</b></td></tr>
+            <tr><td>New numbers (employee had none)</td><td><b>@p.New.Count</b></td></tr>
+            <tr><td>Already saved, same number</td><td>@p.Same</td></tr>
+            <tr><td>Employee already has a DIFFERENT number</td><td><b>@p.Different.Count</b></td></tr>
+            @if (p.Empty > 0) { <tr><td>No contact number in the sheet (left as it is)</td><td>@p.Empty</td></tr> }
+            @if (p.Duplicates > 0) { <tr><td>Same employee twice in the sheet (first row used)</td><td>@p.Duplicates</td></tr> }
+            @if (p.NotFound.Count > 0) { <tr><td>Card number not in Employee Master (skipped)</td><td>@p.NotFound.Count</td></tr> }
+        </table>
+        @if (p.NotFound.Count > 0)
+        {
+            <details><summary class="muted">Not found</summary><div class="muted">@string.Join(" · ", p.NotFound.Take(40))</div></details>
+        }
+        @if (p.Different.Count > 0)
+        {
+            <details open><summary><b>Different numbers (saved → sheet)</b></summary>
+                <ul class="list">
+                    @foreach (var d in p.Different.Take(50))
+                    {
+                        <li>@d.EmpCode @d.Name: @d.OldPhone → <b>@d.NewPhone</b></li>
+                    }
+                </ul>
+            </details>
+        }
+        @if (p.New.Count == 0 && p.Different.Count == 0)
+        {
+            <p><b>Nothing to change.</b> <a href="/Data">Close</a></p>
+        }
+        else
+        {
+            <form method="post" asp-page-handler="PhonesApply" class="row" style="margin-top:10px">
+                <input type="hidden" name="token" value="@Model.PhoneToken" />
+                @if (p.Different.Count > 0)
+                {
+                    <button class="btn" type="submit" name="mode" value="replace">Save new + replace different ones</button>
+                    <button class="btn green" type="submit" name="mode" value="new">Save new numbers only</button>
+                }
+                else
+                {
+                    <button class="btn green" type="submit" name="mode" value="new">Save @p.New.Count phone number(s)</button>
+                }
+                <a class="btn light" href="/Data">Cancel</a>
+            </form>
+            <p class="muted">Only phone numbers are changed. A blank cell never erases a saved number.</p>
+        }
+    }
+    else
+    {
+        <form method="post" asp-page-handler="PhonesUpload" enctype="multipart/form-data" class="row">
+            <input class="grow" type="file" name="file" accept=".xlsx,.xlsm" required />
+            <button class="btn purple" type="submit">Check file</button>
+        </form>
+        <p class="muted">Sheet with CARD NO. and CONTACT NUMBER columns. You see the changes before anything is saved.</p>
+    }
+</div>
+
+<div class="card">
+    <h2>📥 Import Advance Limits (CSV)</h2>
+    <form method="post" asp-page-handler="Limits" enctype="multipart/form-data" class="row">
+        <input class="grow" type="file" name="file" accept=".csv" required />
+        <button class="btn purple" type="submit">Import</button>
+    </form>
+    <p class="muted">CSV with 'Card No' and 'ADV' headers, same as on the PC.</p>
+</div>

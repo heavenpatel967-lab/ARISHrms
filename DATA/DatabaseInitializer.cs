@@ -10,7 +10,11 @@ namespace ARISHrms.Data
         /// The app's own folder (where the .exe is) - stays the same however the app is started, so the
         /// remembered DBFS folder, remarks, ticks and leave marks never "disappear" into a different database.
         /// </summary>
-        public static string AppFolder => System.AppContext.BaseDirectory;
+        public static string AppFolder => _appFolderOverride ?? System.AppContext.BaseDirectory;
+
+        // set only by the web / phone version: the folder of the desktop app's ArisHRMS.db, so uploaded
+        // documents and DBF scan reports go to the same place the desktop app uses
+        private static string _appFolderOverride;
 
         private static string _dbPath;
 
@@ -37,6 +41,7 @@ namespace ARISHrms.Data
         public static void UseDatabaseFile(string path)
         {
             _dbPath = Path.GetFullPath(path);
+            _appFolderOverride = Path.GetDirectoryName(_dbPath);
         }
 
         public static string ConnectionString => $"Data Source={DbPath};";

@@ -1,0 +1,36 @@
+@page
+@model DashboardModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+@if (Model.Error != null)
+{
+    <div class="flash err">@Model.Error</div>
+}
+<div class="kpis" style="margin-bottom:12px">
+    <a class="kpi green" href="/Employees?status=active"><div class="l">Active employees</div><div class="v">@Model.Employees</div></a>
+    <a class="kpi" href="/Attendance?all=true"><div class="l">Punch records today</div><div class="v">@Model.TodayPunches</div></a>
+    <a class="kpi red" href="/Attendance"><div class="l">Exceptions today</div><div class="v">@Model.TodayExceptions</div></a>
+    <div class="kpi dark"><div class="l">On village leave today</div><div class="v">@Model.OnLeaveToday</div></div>
+    <div class="kpi red"><div class="l">Late returns (not back)</div><div class="v">@Model.LateReturns</div></div>
+    <a class="kpi" style="background:#C2410C" href="/Documents"><div class="l">Documents expiring (30 days)</div><div class="v">@Model.DocsExpiring</div></a>
+</div>
+
+<div class="card">
+    <h2>Not back from village leave yet</h2>
+    @if (Model.Overdue.Count == 0)
+    {
+        <p class="muted">Nobody is overdue.</p>
+    }
+    <ul class="list">
+        @foreach (var v in Model.Overdue)
+        {
+            Model.Names.TryGetValue(v.EmpCode ?? "", out var name);
+            int days = (DateTime.Today - v.ExpectedReturn.Date).Days;
+            <li>
+                <a href="/Leaves/@Uri.EscapeDataString(v.EmpCode ?? "")"><b>@v.EmpCode @name</b></a>
+                <div class="muted">left @Ui.Date(v.DepartureDate) · due @Ui.Date(v.ExpectedReturn) · <b style="color:#DC2626">@days day(s) late</b></div>
+            </li>
+        }
+    </ul>
+</div>
