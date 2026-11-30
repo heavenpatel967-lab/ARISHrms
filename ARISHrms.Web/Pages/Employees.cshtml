@@ -9,7 +9,7 @@
         <input type="hidden" name="go" value="@Model.Go" />
     }
     <div class="row">
-        <input class="grow" type="search" name="q" value="@Model.Q" placeholder="🔍 Card no, code, name or phone" autocomplete="off" />
+        <input class="grow" type="search" name="q" value="@Model.Q" placeholder="Card no, code, name or phone" autocomplete="off" />
         <button class="btn" type="submit">Search</button>
     </div>
     <details style="margin-top:8px" open="@(string.IsNullOrEmpty(Model.Dept) && string.IsNullOrEmpty(Model.Desig) && string.IsNullOrEmpty(Model.Cat) && string.IsNullOrEmpty(Model.Status) ? null : "open")">
@@ -51,7 +51,7 @@
 
 <div class="row" style="justify-content:space-between;margin-bottom:8px">
     <b>@Model.Total employee(s)</b>
-    <a class="btn small green" href="@Model.ListUrl(1, true)">📊 Export to Excel</a>
+    <a class="btn small green" href="@Model.ListUrl(1, true)">Export to Excel</a>
 </div>
 
 <div class="card" style="padding:4px 12px">
@@ -65,33 +65,47 @@
             bool left = AppData.IsLeft(e);
             var phones = AppData.PhoneLinks(e.Phone);
             <li>
-                <a href="@Model.LinkFor(e)" style="color:inherit;display:block">
-                    <div class="row" style="justify-content:space-between">
-                        <b>@AppData.OrDash(e.FullName)</b>
-                        <span class="badge" style="background:@(left ? "#DC2626" : "#16A34A")">@(left ? "Left" : "Active")</span>
-                    </div>
-                    <div class="muted">
-                        @e.EmpCode @if (!string.IsNullOrWhiteSpace(e.CardNo)) { <text>· card @e.CardNo</text> }
-                        · @AppData.OrDash(e.DepartmentName) · @AppData.OrDash(e.CategoryName)
-                        @if (left && !string.IsNullOrWhiteSpace(e.LeavingDisplay)) { <text>· left on @e.LeavingDisplay</text> }
-                    </div>
-                </a>
+                <div class="person">
+                    <a href="@Model.LinkFor(e)" class="person" style="flex:1;min-width:0">
+                        <div class="av" style="background:@Ui.AvatarColor(e.EmpCode, left)">@Ui.Initials(e.FullName, e.EmpCode)</div>
+                        <div class="who">
+                            <b>@AppData.OrDash(e.FullName)</b>
+                            <div class="muted">
+                                <span class="badge" style="background:@(left ? "#DC2626" : "#16A34A");padding:1px 7px;font-size:10px">@(left ? "Left" : "Active")</span>
+                                @e.EmpCode · @AppData.OrDash(e.DepartmentName)
+                            </div>
+                            <div class="muted">
+                                @AppData.OrDash(e.CategoryName)
+                                @if (!string.IsNullOrWhiteSpace(e.CardNo)) { <text>· card @e.CardNo</text> }
+                                @if (left && !string.IsNullOrWhiteSpace(e.LeavingDisplay)) { <text>· left @e.LeavingDisplay</text> }
+                            </div>
+                        </div>
+                    </a>
+                    @if (phones.Count > 0)
+                    {
+                        <a class="callbtn tel" href="tel:@phones[0].Tel" aria-label="Call @(phones[0].Display)">@Icons.Get("phone", 20)</a>
+                        @if (phones[0].WhatsApp != null)
+                        {
+                            <a class="callbtn wa" href="https://wa.me/@phones[0].WhatsApp" target="_blank" rel="noopener" aria-label="WhatsApp">WA</a>
+                        }
+                    }
+                    else
+                    {
+                        <span class="go">@Icons.Get("chevron", 20)</span>
+                    }
+                </div>
                 @if (phones.Count > 0)
                 {
-                    <div class="row" style="margin-top:6px">
+                    <div class="row" style="margin:8px 0 0 56px;gap:6px">
                         @foreach (var p in phones)
                         {
-                            <a class="btn small sky" href="tel:@p.Tel">📞 @p.Display</a>
-                            @if (p.WhatsApp != null)
-                            {
-                                <a class="btn small green" href="https://wa.me/@p.WhatsApp" target="_blank" rel="noopener">WhatsApp</a>
-                            }
+                            <a class="muted" href="tel:@p.Tel" style="color:#0369A1;font-weight:600">@p.Display</a>
                         }
                     </div>
                 }
                 else if (!string.IsNullOrWhiteSpace(e.Phone))
                 {
-                    <div class="muted">📞 @e.Phone</div>
+                    <div class="muted" style="margin:6px 0 0 56px">@e.Phone</div>
                 }
             </li>
         }

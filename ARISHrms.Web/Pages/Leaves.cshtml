@@ -25,7 +25,7 @@
             </div>
             <div class="row" style="margin-top:8px">
                 <input class="grow" type="text" name="notes" maxlength="500" placeholder="Reason / notes" />
-                <button class="btn" type="submit">💾 Save</button>
+                <button class="btn" type="submit">Save</button>
             </div>
         </form>
     </div>
@@ -63,7 +63,7 @@
                     </form>
                     <form method="post" asp-page-handler="Delete" asp-route-code="@e.EmpCode" class="inline" data-confirm="Are you sure you want to delete this village visit?">
                         <input type="hidden" name="id" value="@v.Id" />
-                        <button class="btn small red" type="submit">🗑 Delete</button>
+                        <button class="btn small red" type="submit">Delete</button>
                     </form>
                 </div>
             </div>
@@ -76,7 +76,7 @@
 }
 
 <div class="card ledger" id="import">
-    <h2>📥 Import old village visits (CSV)</h2>
+    <h2>Import old village visits (CSV)</h2>
     @if (Model.Preview != null)
     {
         var p = Model.Preview;

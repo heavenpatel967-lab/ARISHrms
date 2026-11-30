@@ -9,7 +9,7 @@
     <h2>1. Import punches (.ddd / .ren)</h2>
     <form method="post" asp-page-handler="ImportUpload" asp-route-all="@(Model.All ? "true" : null)" asp-route-q="@Model.Q" enctype="multipart/form-data" class="row">
         <input class="grow" type="file" name="files" accept=".ddd,.ren" multiple required />
-        <button class="btn" type="submit">📥 Import</button>
+        <button class="btn" type="submit">Import</button>
     </form>
 
     @if (!string.IsNullOrWhiteSpace(Model.ImportFolder))
@@ -30,7 +30,7 @@
                                 @f.Name <span class="muted">@f.LastWriteTime.ToString("dd-MMM-yyyy HH:mm", CultureInfo.InvariantCulture)</span></label>
                         }
                     </div>
-                    <button class="btn" type="submit" style="margin-top:8px">📥 Import ticked files</button>
+                    <button class="btn" type="submit" style="margin-top:8px">Import ticked files</button>
                 </form>
             }
         </details>
@@ -52,7 +52,7 @@
     <h2>2. Import employee master (.dbf)</h2>
     <form method="post" asp-page-handler="ImportDbf" enctype="multipart/form-data" class="row">
         <input class="grow" type="file" name="file" accept=".dbf" required />
-        <button class="btn green" type="submit">📂 Import</button>
+        <button class="btn green" type="submit">Import</button>
     </form>
 </div>
 
@@ -61,15 +61,15 @@
     <div class="row">
         <form method="post" asp-page-handler="AutoCorrect" class="inline"
               data-confirm="This will auto-fill missing gaps, round early 'Machine Rush' departures, and process special permission skipped lunches. Proceed?">
-            <button class="btn purple" type="submit">✨ Auto-Fill OUTs</button>
+            <button class="btn purple" type="submit">Auto-Fill OUTs</button>
         </form>
-        <a class="btn" style="background:#0E7490" href="/Monthly">📅 Monthly Summary</a>
+        <a class="btn" style="background:#0E7490" href="/Monthly">Monthly Summary</a>
         @if (admin)
         {
-            <a class="btn grey" href="/AttendanceSettings">⚙️ Settings</a>
+            <a class="btn grey" href="/AttendanceSettings">Settings</a>
             <form method="post" asp-page-handler="Clear" class="inline"
                   data-confirm="Are you sure you want to delete all attendance punches? (Your Employee Master Data will be kept).">
-                <button class="btn red" type="submit">🗑️ Clear Punches</button>
+                <button class="btn red" type="submit">Clear Punches</button>
             </form>
         }
     </div>
@@ -83,7 +83,7 @@
 </div>
 
 <div class="card">
-    <h2>📤 Export final .ddd</h2>
+    <h2>Export final .ddd</h2>
     <p class="muted" style="margin-top:0">One file per day for the records listed below (@Model.Total record(s), all pages).</p>
     <div class="row">
         <a class="btn" style="background:#0F172A" href="@Model.ListUrl(1, null, "handler=ExportZip")">⬇ Download .zip</a>
@@ -109,15 +109,15 @@
 <form method="get" action="/AttendanceEdit" class="card">
     <input type="hidden" name="returnUrl" value="@Model.ListUrl(Model.P)" />
     <div class="row" style="justify-content:space-between">
-        <h2 style="margin:0">@(Model.All ? "📋 All attendance records" : "⚠️ Exceptions (missing punches)") @(string.IsNullOrWhiteSpace(Model.Q) ? "" : "- searching: " + Model.Q)</h2>
+        <h2 style="margin:0">@(Model.All ? "All attendance records" : "⚠Exceptions (missing punches)") @(string.IsNullOrWhiteSpace(Model.Q) ? "" : "- searching: " + Model.Q)</h2>
         <span class="muted">@Model.Total record(s)</span>
     </div>
     <div class="row" style="margin:8px 0">
         <label class="chk"><input type="checkbox" onclick="document.querySelectorAll('input[name=ids]').forEach(function(c){c.checked=this.checked}.bind(this))" /> Select all on this page</label>
-        <button class="btn" style="background:#F59E0B" type="submit">✏️ Edit selected</button>
+        <button class="btn" style="background:#F59E0B" type="submit">Edit selected</button>
     </div>
     <div class="scroll">
-        <table class="t">
+        <table class="t stack">
             <tr><th></th><th>Code</th><th>Name</th><th>Cat</th><th>Shift</th><th>Date</th><th>In</th><th>L-Out</th><th>L-In</th><th>Out</th><th>P5</th><th>P6</th><th>P7</th><th>P8</th><th>Exc.</th></tr>
             @if (Model.Rows.Count == 0)
             {
@@ -140,7 +140,7 @@
                     <td>@Ui.Hm(r.Punch6)</td>
                     <td>@Ui.Hm(r.Punch7)</td>
                     <td>@Ui.Hm(r.Punch8)</td>
-                    <td>@(r.IsException ? "⚠️" : "")</td>
+                    <td>@(r.IsException ? "⚠" : "")</td>
                 </tr>
             }
         </table>

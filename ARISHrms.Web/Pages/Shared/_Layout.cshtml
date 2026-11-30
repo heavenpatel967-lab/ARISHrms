@@ -2,138 +2,349 @@
     bool signedIn = User.Identity?.IsAuthenticated == true;
     bool isAdmin = User.HasClaim(WebUserStore.AdminClaim, "1");
     string title = ViewData["Title"] as string ?? "ARIS HRMS";
+    string path = (Context.Request.Path.Value ?? "/").TrimEnd('/');
+    if (path.Length == 0) path = "/";
+    string go = Context.Request.Query["go"].ToString();
+    bool isHome = path == "/";
+
+    // which menu entry / tab is the current page
+    string section =
+        path.StartsWith("/Advances", StringComparison.OrdinalIgnoreCase) || go == "advances" ? "advances" :
+        path.StartsWith("/Loans", StringComparison.OrdinalIgnoreCase) || go == "loans" ? "loans" :
+        path.StartsWith("/Monthly", StringComparison.OrdinalIgnoreCase) || go == "monthly" ? "monthly" :
+        path.StartsWith("/Attendance", StringComparison.OrdinalIgnoreCase) ? "attendance" :
+        path.StartsWith("/Reports", StringComparison.OrdinalIgnoreCase) || go == "history" ? "reports" :
+        path.StartsWith("/Leaves", StringComparison.OrdinalIgnoreCase) || go == "leaves" ? "leaves" :
+        path.StartsWith("/Documents", StringComparison.OrdinalIgnoreCase) || go == "documents" ? "documents" :
+        path.StartsWith("/Dashboard", StringComparison.OrdinalIgnoreCase) ? "dashboard" :
+        path.StartsWith("/Data", StringComparison.OrdinalIgnoreCase) ? "data" :
+        path.StartsWith("/Users", StringComparison.OrdinalIgnoreCase) ? "users" :
+        path.StartsWith("/Account", StringComparison.OrdinalIgnoreCase) ? "account" :
+        path.StartsWith("/Employee", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/LeaveMarks", StringComparison.OrdinalIgnoreCase) ? "employees" :
+        isHome ? "home" : "";
+
+    string userName = User.Identity?.Name ?? "";
+    string initial = userName.Length > 0 ? userName.Substring(0, 1).ToUpperInvariant() : "?";
+
+    var menu = new List<(string group, string key, string href, string icon, string text, bool admin)>
+    {
+        ("", "home", "/", "home", "Home", false),
+        ("", "dashboard", "/Dashboard", "chart", "Dashboard", false),
+        ("People", "employees", "/Employees", "users", "Employee Master", false),
+        ("People", "leaves", "/Employees?go=leaves", "map", "Village Visit / Leaves", false),
+        ("People", "documents", "/Employees?go=documents", "file", "Document Manager", false),
+        ("Money", "advances", "/Employees?go=advances", "wallet", "Advance Ledger", false),
+        ("Money", "loans", "/Employees?go=loans", "bank", "Loan Ledger", false),
+        ("Attendance", "attendance", "/Attendance", "clock", "Attendance & Punches", false),
+        ("Attendance", "monthly", "/Employees?go=monthly", "calendar", "Monthly summary", false),
+        ("Attendance", "reports", "/Reports", "list", "Late / Absent / History", false),
+        ("Admin", "data", "/Data", "refresh", "Data & Imports", true),
+        ("Admin", "users", "/Users", "shield", "Web users", true),
+        ("Account", "account", "/Account", "key", "Change my password", false),
+    };
 }
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0F172A" />
+    <meta name="theme-color" content="#0B1220" />
+    <meta name="color-scheme" content="light" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="ARIS HRMS" />
+    <meta name="format-detection" content="telephone=no" />
     <meta name="robots" content="noindex, nofollow" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon.svg" />
     <title>@title - ARIS HRMS</title>
     <style>
-        :root { --bg:#F1F5F9; --card:#fff; --ink:#0F172A; --muted:#64748B; --line:#E2E8F0; --blue:#2563EB; --green:#16A34A; --red:#DC2626; --amber:#F59E0B; }
-        * { box-sizing: border-box; }
-        html, body { margin:0; padding:0; background:var(--bg); color:var(--ink); font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size:15px; }
+        :root {
+            --bg:#F2F4F8; --card:#FFFFFF; --ink:#0F172A; --ink2:#334155; --muted:#64748B; --line:#E5E9F0;
+            --blue:#2563EB; --blue-soft:#EAF1FF; --green:#16A34A; --red:#DC2626; --amber:#D97706;
+            --bar:#0B1220; --radius:16px; --shadow:0 1px 2px rgba(15,23,42,.06), 0 4px 14px rgba(15,23,42,.06);
+            --top:calc(56px + env(safe-area-inset-top)); --tabs:calc(62px + env(safe-area-inset-bottom));
+        }
+        * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+        html { -webkit-text-size-adjust:100%; }
+        html, body { margin:0; padding:0; background:var(--bg); color:var(--ink);
+            font-family:-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-size:15px; line-height:1.45; }
         a { color:var(--blue); text-decoration:none; }
-        .top { position:sticky; top:0; z-index:10; background:#0F172A; color:#fff; display:flex; align-items:center; gap:10px; padding:10px 14px; padding-top:calc(10px + env(safe-area-inset-top)); }
-        .top .brand { font-weight:800; color:#38BDF8; font-size:17px; }
-        .top .title { flex:1; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-        .top details { position:relative; }
-        .top summary { list-style:none; cursor:pointer; padding:4px 10px; border:1px solid #334155; border-radius:8px; }
-        .top summary::-webkit-details-marker { display:none; }
-        .menu { position:absolute; right:0; top:38px; background:#fff; color:var(--ink); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.25); min-width:210px; padding:6px; }
-        .menu a, .menu button { display:block; width:100%; text-align:left; padding:10px 12px; border-radius:8px; color:var(--ink); background:none; border:0; font-size:15px; cursor:pointer; }
-        .menu a:hover, .menu button:hover { background:var(--bg); }
-        .menu .who { padding:8px 12px; color:var(--muted); font-size:13px; border-bottom:1px solid var(--line); margin-bottom:4px; }
-        main { max-width:1000px; margin:0 auto; padding:12px 12px 90px; }
-        .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
-        .card h2 { margin:0 0 10px; font-size:16px; }
+        .ic { display:inline-block; vertical-align:middle; flex:none; }
+
+        /* ---------- app bar ---------- */
+        .appbar { position:fixed; top:0; left:0; right:0; z-index:30; height:var(--top); padding:env(safe-area-inset-top) 6px 0;
+            background:var(--bar); color:#fff; display:flex; align-items:center; gap:4px; }
+        .appbar .iconbtn { width:44px; height:44px; border:0; background:none; color:#fff; border-radius:12px; display:flex;
+            align-items:center; justify-content:center; cursor:pointer; }
+        .appbar .iconbtn:active { background:rgba(255,255,255,.12); }
+        .appbar .title { flex:1; font-weight:700; font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 4px; }
+        .appbar .brand { font-weight:800; font-size:18px; letter-spacing:.5px; color:#fff; padding:0 8px; }
+        .appbar .brand b { color:#38BDF8; }
+        .progress { position:fixed; top:var(--top); left:0; height:3px; width:0; background:#38BDF8; z-index:31; transition:width 8s cubic-bezier(.1,.7,.2,1); }
+        body.busy .progress { width:92%; }
+
+        /* ---------- drawer ---------- */
+        .scrim { position:fixed; inset:0; background:rgba(2,6,23,.45); z-index:40; opacity:0; pointer-events:none; transition:opacity .2s; }
+        .drawer { position:fixed; top:0; bottom:0; left:0; width:min(300px, 84vw); z-index:41; background:#fff; transform:translateX(-102%);
+            transition:transform .22s ease; display:flex; flex-direction:column; padding-top:env(safe-area-inset-top);
+            padding-bottom:env(safe-area-inset-bottom); box-shadow:0 10px 40px rgba(0,0,0,.25); }
+        body.menu-open .scrim { opacity:1; pointer-events:auto; }
+        body.menu-open .drawer { transform:none; }
+        .drawer .head { padding:18px 16px 14px; display:flex; gap:12px; align-items:center; border-bottom:1px solid var(--line); }
+        .drawer .head .av { width:42px; height:42px; border-radius:50%; background:var(--blue); color:#fff; font-weight:800;
+            display:flex; align-items:center; justify-content:center; font-size:18px; }
+        .drawer .head b { display:block; }
+        .drawer nav { flex:1; overflow-y:auto; padding:8px; }
+        .drawer .grp { font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; padding:14px 12px 6px; }
+        .drawer a, .drawer button.item { display:flex; align-items:center; gap:14px; width:100%; padding:11px 12px; border-radius:12px;
+            color:var(--ink2); font-weight:600; font-size:15px; background:none; border:0; cursor:pointer; text-align:left; font-family:inherit; }
+        .drawer a.on { background:var(--blue-soft); color:var(--blue); }
+        .drawer a:active, .drawer button.item:active { background:#F1F5F9; }
+
+        /* ---------- page ---------- */
+        main { max-width:960px; margin:0 auto; padding:calc(var(--top) + 14px) 14px calc(var(--tabs) + 18px); }
+        body.no-tabs main { padding-bottom:30px; }
+        .card { background:var(--card); border-radius:var(--radius); padding:16px; margin-bottom:14px; box-shadow:var(--shadow); }
+        .card h2 { margin:0 0 12px; font-size:16px; font-weight:700; letter-spacing:-.1px; }
         .muted { color:var(--muted); font-size:13px; }
-        .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-        .grow { flex:1; min-width:140px; }
-        .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; }
-        .kpi { background:#2563EB; color:#fff; border-radius:12px; padding:12px; }
-        .kpi .l { font-size:12px; opacity:.85; }
-        .kpi .v { font-size:20px; font-weight:800; margin-top:4px; }
-        .kpi.dark { background:#0F172A; } .kpi.red { background:#B91C1C; } .kpi.green { background:#15803D; }
-        .dots { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
-        .dot { width:14px; height:14px; border-radius:50%; display:inline-block; }
-        .bar { width:18px; height:8px; border-radius:2px; display:inline-block; }
-        input, select, textarea { font-size:16px; padding:9px 10px; border:1px solid #CBD5E1; border-radius:8px; background:#fff; color:var(--ink); max-width:100%; }
-        input[type=checkbox], input[type=radio] { width:20px; height:20px; }
-        .btn { display:inline-block; border:0; border-radius:8px; padding:10px 14px; font-weight:700; font-size:14px; color:#fff; background:var(--blue); cursor:pointer; text-align:center; }
-        .btn.green { background:var(--green); } .btn.red { background:var(--red); } .btn.grey { background:#64748B; } .btn.purple { background:#7C3AED; } .btn.sky { background:#0EA5E9; }
-        .btn.light { background:#F1F5F9; color:#334155; border:1px solid var(--line); }
-        .btn.small { padding:6px 10px; font-size:13px; }
-        .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; color:#fff; }
+        .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+        .grow { flex:1; min-width:150px; }
+
+        /* ---------- KPI tiles ---------- */
+        .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; }
+        .kpi { display:block; border-radius:var(--radius); padding:14px; color:#fff; box-shadow:var(--shadow);
+            background:linear-gradient(135deg, #2563EB, #1D4ED8); min-height:84px; }
+        .kpi .l { font-size:12px; opacity:.9; font-weight:600; }
+        .kpi .v { font-size:22px; font-weight:800; margin-top:6px; letter-spacing:-.3px; }
+        .kpi.dark { background:linear-gradient(135deg, #1E293B, #0F172A); }
+        .kpi.red { background:linear-gradient(135deg, #EF4444, #B91C1C); }
+        .kpi.green { background:linear-gradient(135deg, #22C55E, #15803D); }
+        a.kpi:active { transform:scale(.98); }
+
+        .dots { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+        .dot { width:14px; height:14px; border-radius:50%; display:inline-block; box-shadow:0 0 0 2px rgba(255,255,255,.6); }
+        .bar { width:20px; height:8px; border-radius:3px; display:inline-block; }
+
+        /* ---------- forms ---------- */
+        input, select, textarea { font:inherit; font-size:16px; min-height:44px; padding:10px 12px; border:1px solid #CBD5E1;
+            border-radius:12px; background:#fff; color:var(--ink); max-width:100%; outline:none; -webkit-appearance:none; appearance:none; }
+        select { padding-right:34px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2364748B' stroke-width='2'/%3E%3C/svg%3E");
+            background-repeat:no-repeat; background-position:right 12px center; }
+        input:focus, select:focus, textarea:focus { border-color:var(--blue); box-shadow:0 0 0 3px rgba(37,99,235,.18); }
+        input[type=checkbox], input[type=radio] { width:22px; height:22px; min-height:0; padding:0; accent-color:var(--blue);
+            -webkit-appearance:auto; appearance:auto; flex:none; }
+        input[type=date], input[type=time] { min-width:150px; }
+        input[type=file] { padding:7px; background:#F8FAFC; border-style:dashed; }
+        input[type=file]::file-selector-button { border:0; border-radius:9px; padding:8px 12px; margin-right:10px; background:var(--blue-soft);
+            color:var(--blue); font-weight:700; font:inherit; font-size:14px; }
+        input[type=search] { padding-left:40px; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E") no-repeat 13px center; }
+        label { font-size:14px; color:var(--ink2); }
+        label.chk { display:flex; gap:10px; align-items:center; min-height:40px; }
+        form.inline { display:inline-flex; margin:0; }
+        details > summary { cursor:pointer; padding:6px 0; list-style:none; }
+        details > summary::-webkit-details-marker { display:none; }
+        details > summary::before { content:"›"; display:inline-block; width:16px; font-weight:800; transition:transform .15s; color:var(--muted); }
+        details[open] > summary::before { transform:rotate(90deg); }
+        details > summary.btn::before { display:none; }
+
+        /* ---------- buttons ---------- */
+        .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; border:0; border-radius:12px;
+            padding:10px 16px; font:inherit; font-weight:700; font-size:14px; color:#fff; background:var(--blue); cursor:pointer;
+            text-align:center; white-space:nowrap; box-shadow:0 1px 2px rgba(15,23,42,.12); transition:transform .06s, opacity .15s; }
+        .btn:active { transform:scale(.97); }
+        .btn[disabled] { opacity:.6; }
+        .btn.green { background:var(--green); } .btn.red { background:var(--red); } .btn.grey { background:#64748B; }
+        .btn.purple { background:#7C3AED; } .btn.sky { background:#0EA5E9; }
+        .btn.light { background:#F1F5F9; color:var(--ink2); box-shadow:none; border:1px solid var(--line); }
+        .btn.small { min-height:36px; padding:7px 12px; font-size:13px; border-radius:10px; }
+
+        .badge { display:inline-flex; align-items:center; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:800; color:#fff;
+            letter-spacing:.3px; text-transform:uppercase; }
+        .verdict { padding:5px 12px; border-radius:999px; color:#fff; font-weight:800; font-size:13px; display:inline-block; }
+
+        /* ---------- lists ---------- */
         .list { list-style:none; margin:0; padding:0; }
-        .list li { border-bottom:1px solid var(--line); padding:10px 2px; }
-        .list li:last-child { border-bottom:0; }
+        .list > li { border-bottom:1px solid var(--line); padding:12px 2px; }
+        .list > li:last-child { border-bottom:0; }
+        .person { display:flex; gap:12px; align-items:center; color:inherit; }
+        .person .av { width:44px; height:44px; border-radius:50%; color:#fff; font-weight:800; font-size:15px; flex:none;
+            display:flex; align-items:center; justify-content:center; }
+        .person .who { flex:1; min-width:0; }
+        .person .who b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .person .who .muted { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .person .go { color:#CBD5E1; }
+        .callbtn { width:44px; height:44px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; flex:none; }
+        .callbtn.tel { background:#E0F2FE; color:#0369A1; } .callbtn.wa { background:#DCFCE7; color:#15803D; font-weight:800; font-size:12px; }
+
+        /* ---------- tables (become cards on a phone) ---------- */
+        .scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
         table.t { width:100%; border-collapse:collapse; font-size:14px; }
-        table.t th { text-align:left; color:var(--muted); font-weight:600; font-size:12px; padding:6px 4px; border-bottom:1px solid var(--line); }
-        table.t td { padding:7px 4px; border-bottom:1px solid var(--line); vertical-align:middle; }
-        .scroll { overflow-x:auto; }
-        .flash { padding:10px 12px; border-radius:10px; margin-bottom:12px; font-weight:600; }
+        table.t th { text-align:left; color:var(--muted); font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.5px;
+            padding:8px 6px; border-bottom:1px solid var(--line); white-space:nowrap; }
+        table.t td { padding:9px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
+        table.t tr:last-child td { border-bottom:0; }
+        @@media (max-width: 700px) {
+            table.t.stack, table.t.stack tbody, table.t.stack tr, table.t.stack td { display:block; width:100%; }
+            table.t.stack tr.hdr, table.t.stack thead { display:none; }
+            table.t.stack tr { border:1px solid var(--line); border-radius:14px; padding:6px 12px; margin-bottom:10px; background:#fff; }
+            table.t.stack td { display:flex; justify-content:space-between; gap:12px; border:0; padding:6px 0; text-align:right; }
+            table.t.stack td::before { content:attr(data-label); color:var(--muted); font-size:12px; font-weight:600; text-align:left; flex:none; }
+            table.t.stack td:empty, table.t.stack td.blank { display:none; }
+            table.t.stack td[colspan] { justify-content:center; }
+            table.t.stack td[colspan]::before { content:none; }
+        }
+
+        /* ---------- messages ---------- */
+        .flash { padding:12px 14px; border-radius:14px; margin-bottom:14px; font-weight:600; display:flex; gap:10px; align-items:flex-start; }
         .flash.ok { background:#DCFCE7; color:#166534; } .flash.err { background:#FEE2E2; color:#991B1B; }
-        .verdict { padding:4px 12px; border-radius:999px; color:#fff; font-weight:800; font-size:13px; display:inline-block; }
-        .remark { border-radius:10px; padding:8px 10px; margin-bottom:6px; display:flex; gap:8px; align-items:flex-start; }
-        .tiles { display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; }
-        .tile { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 14px; font-weight:700; color:var(--ink); }
-        .tile span { display:block; font-size:26px; margin-bottom:6px; }
-        .ledger { border:1px solid var(--line); border-radius:10px; padding:10px; margin-bottom:8px; background:#fff; scroll-margin-top:70px; }
-        .ledger:target { outline:3px solid #93C5FD; }
-        .nav { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--line); display:flex; z-index:10; padding-bottom:env(safe-area-inset-bottom); }
-        .nav a { flex:1; text-align:center; padding:8px 0 10px; color:#334155; font-size:12px; font-weight:600; }
-        .nav a span { display:block; font-size:20px; }
-        form.inline { display:inline; margin:0; }
-        label.chk { display:flex; gap:8px; align-items:center; }
-        @@media (min-width: 760px) { .tiles { grid-template-columns:repeat(4, 1fr); } }
+        .toasts { position:fixed; left:12px; right:12px; top:calc(var(--top) + 10px); z-index:35; display:flex; flex-direction:column; gap:8px;
+            max-width:640px; margin:0 auto; pointer-events:none; }
+        .toasts .flash { pointer-events:auto; box-shadow:0 10px 30px rgba(15,23,42,.18); margin:0; animation:pop .2s ease; }
+        .toasts .flash span { flex:1; }
+        .toasts .flash button { border:0; background:none; color:inherit; padding:0 2px; cursor:pointer; opacity:.7; }
+        @@keyframes pop { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:none; } }
+
+        .remark { border-radius:12px; padding:10px 12px; margin-bottom:8px; display:flex; gap:8px; align-items:flex-start; }
+        .ledger { border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:10px; background:#fff; scroll-margin-top:calc(var(--top) + 12px); }
+        .card.ledger { border:0; }
+        .ledger:target { box-shadow:0 0 0 3px #93C5FD; }
+
+        /* ---------- home tiles ---------- */
+        .tiles { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+        .tile { background:#fff; border-radius:var(--radius); padding:14px 8px 12px; font-weight:700; font-size:12.5px; color:var(--ink);
+            box-shadow:var(--shadow); text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px; line-height:1.25; }
+        .tile:active { transform:scale(.97); }
+        .tile .ti { width:48px; height:48px; border-radius:14px; display:flex; align-items:center; justify-content:center; color:#fff; }
+        .tile span { display:none; }
+
+        /* ---------- bottom tabs ---------- */
+        .tabs { position:fixed; bottom:0; left:0; right:0; z-index:30; height:var(--tabs); background:rgba(255,255,255,.96);
+            -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); border-top:1px solid var(--line); display:flex;
+            padding-bottom:env(safe-area-inset-bottom); }
+        .tabs a, .tabs button { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+            color:#64748B; font-size:11px; font-weight:600; background:none; border:0; font-family:inherit; cursor:pointer; }
+        .tabs .on { color:var(--blue); }
+        .tabs .on .ic { stroke-width:2.4; }
+
+        /* ---------- large screens: menu always open on the left ---------- */
+        @@media (min-width: 1024px) {
+            .drawer { transform:none; width:270px; box-shadow:none; border-right:1px solid var(--line); top:var(--top); padding-top:0; }
+            .drawer .head { display:none; }
+            .scrim, .tabs, #menuBtn { display:none !important; }
+            main { padding-left:calc(270px + 24px); padding-right:24px; max-width:none; padding-bottom:40px; }
+            main > * { max-width:980px; }
+            .tiles { grid-template-columns:repeat(5, 1fr); }
+        }
+        @@media (min-width: 600px) and (max-width: 1023px) { .tiles { grid-template-columns:repeat(4, 1fr); } }
+        @@media (max-width: 420px) {
+            main { padding-left:10px; padding-right:10px; }
+            .card { padding:14px; }
+            .row > .grow, .row > input[type=text], .row > input[type=search], .row > input[type=file], .row > select.grow { flex:1 1 100%; }
+            .kpi .v { font-size:19px; }
+        }
+        @@media print { .appbar, .drawer, .tabs, .scrim, .toasts { display:none !important; } main { padding:0; } }
     </style>
 </head>
-<body>
-    <div class="top">
-        <a class="brand" href="/">ARIS</a>
-        <div class="title">@title</div>
+<body class="@(signedIn ? "" : "no-tabs")">
+    <header class="appbar">
+        @if (signedIn && !isHome)
+        {
+            <button type="button" class="iconbtn" onclick="goBack()" aria-label="Back">@Icons.Get("back", 26)</button>
+        }
+        else if (signedIn)
+        {
+            <a class="brand" href="/">AR<b>IS</b></a>
+        }
+        <div class="title">@(isHome ? "HR & Attendance" : title)</div>
         @if (signedIn)
         {
-            <details>
-                <summary>☰</summary>
-                <div class="menu">
-                    <div class="who">Signed in as @(User.Identity?.Name)</div>
-                    <a href="/">🏠 Home</a>
-                    <a href="/Employees">👥 Employee Master</a>
-                    <a href="/Employees?go=advances">💵 Advance Ledger</a>
-                    <a href="/Employees?go=loans">🏦 Loan Ledger</a>
-                    <a href="/Attendance">⏱️ Attendance &amp; Punches</a>
-                    <a href="/Employees?go=monthly">📅 Monthly summary</a>
-                    <a href="/Reports">📋 Late / Absent / History</a>
-                    <a href="/Employees?go=leaves">🌄 Village Visit / Leaves</a>
-                    <a href="/Employees?go=documents">📁 Document Manager</a>
-                    <a href="/Dashboard">📊 Dashboard</a>
-                    <a href="/Account">🔑 Change my password</a>
-                    @if (isAdmin)
+            <button type="button" class="iconbtn" id="menuBtn" onclick="toggleMenu(true)" aria-label="Menu">@Icons.Get("menu", 24)</button>
+        }
+    </header>
+    <div class="progress"></div>
+
+    @if (signedIn)
+    {
+        <div class="scrim" onclick="toggleMenu(false)"></div>
+        <aside class="drawer" aria-label="Menu">
+            <div class="head">
+                <div class="av">@initial</div>
+                <div><b>@userName</b><span class="muted">@(isAdmin ? "Admin" : "User") · ARIS HRMS</span></div>
+            </div>
+            <nav>
+                @{ string lastGroup = null; }
+                @foreach (var m in menu)
+                {
+                    if (m.admin && !isAdmin) { continue; }
+                    if (m.group != lastGroup && m.group.Length > 0)
                     {
-                        <a href="/Data">🔄 Data &amp; Imports</a>
-                        <a href="/Users">🛡️ Web users</a>
+                        <div class="grp">@m.group</div>
                     }
-                    <form method="post" asp-page="/Logout" class="inline">
-                        <button type="submit">🚪 Sign out</button>
-                    </form>
-                </div>
-            </details>
+                    lastGroup = m.group;
+                    <a href="@m.href" class="@(section == m.key ? "on" : "")">@Icons.Get(m.icon) @m.text</a>
+                }
+                <form method="post" asp-page="/Logout" style="margin:6px 0 0">
+                    <button type="submit" class="item">@Icons.Get("logout") Sign out</button>
+                </form>
+            </nav>
+        </aside>
+    }
+
+    <div class="toasts" id="toasts">
+        @if (TempData["Msg"] is string okMsg)
+        {
+            <div class="flash ok" data-auto="1"><span>@okMsg</span><button type="button" onclick="this.parentNode.remove()" aria-label="Close">@Icons.Get("x", 18)</button></div>
+        }
+        @if (TempData["Err"] is string errMsg)
+        {
+            <div class="flash err"><span>@errMsg</span><button type="button" onclick="this.parentNode.remove()" aria-label="Close">@Icons.Get("x", 18)</button></div>
         }
     </div>
 
     <main>
-        @if (TempData["Msg"] is string okMsg)
-        {
-            <div class="flash ok">@okMsg</div>
-        }
-        @if (TempData["Err"] is string errMsg)
-        {
-            <div class="flash err">@errMsg</div>
-        }
         @RenderBody()
     </main>
 
     @if (signedIn)
     {
-        <nav class="nav">
-            <a href="/"><span>🏠</span>Home</a>
-            <a href="/Employees"><span>👥</span>Employees</a>
-            <a href="/Employees?go=advances"><span>💵</span>Advances</a>
-            <a href="/Attendance"><span>⏱️</span>Attendance</a>
+        <nav class="tabs">
+            <a href="/" class="@(section == "home" ? "on" : "")">@Icons.Get("home") Home</a>
+            <a href="/Employees" class="@(section == "employees" ? "on" : "")">@Icons.Get("users") People</a>
+            <a href="/Employees?go=advances" class="@(section == "advances" || section == "loans" ? "on" : "")">@Icons.Get("wallet") Money</a>
+            <a href="/Attendance" class="@(section == "attendance" || section == "monthly" || section == "reports" ? "on" : "")">@Icons.Get("clock") Attendance</a>
+            <button type="button" onclick="toggleMenu(true)">@Icons.Get("menu") More</button>
         </nav>
     }
 
     <script>
+        function toggleMenu(open) { document.body.classList.toggle('menu-open', open); }
+        function goBack() {
+            if (document.referrer && document.referrer.indexOf(location.host) >= 0 && history.length > 1) history.back();
+            else location.href = '/';
+        }
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') toggleMenu(false); });
+
+        // success messages fade away by themselves; errors stay until closed
+        setTimeout(function () {
+            document.querySelectorAll('.toasts .flash[data-auto]').forEach(function (t) { t.style.transition = 'opacity .4s'; t.style.opacity = 0; setTimeout(function () { t.remove(); }, 450); });
+        }, 4500);
+
+        // on a phone, wide tables become one card per row: every cell gets its column name
+        document.querySelectorAll('table.t.stack').forEach(function (t) {
+            var heads = Array.prototype.map.call(t.querySelectorAll('tr:first-child th'), function (th) { return th.textContent.trim(); });
+            t.querySelectorAll('tr').forEach(function (tr) {
+                if (tr.querySelector('th')) { tr.classList.add('hdr'); return; }
+                Array.prototype.forEach.call(tr.children, function (td, i) {
+                    if (td.tagName === 'TD' && !td.hasAttribute('data-label')) td.setAttribute('data-label', heads[i] || '');
+                    if (td.tagName === 'TD' && td.textContent.trim() === '' && !td.querySelector('input,a,button,span')) td.classList.add('blank');
+                });
+            });
+        });
+
         // forms with data-confirm ask first; data-future asks before saving a date in the future
         document.addEventListener('submit', function (e) {
             var f = e.target, b = e.submitter;
@@ -142,12 +353,25 @@
             if (f.hasAttribute('data-future')) {
                 var d = f.querySelector('input[name=date]');
                 var today = new Date(); today.setHours(0, 0, 0, 0);
-                if (d && d.value && new Date(d.value + 'T00:00:00') > today && !confirm('That date is in the future. Save it anyway?')) e.preventDefault();
+                if (d && d.value && new Date(d.value + 'T00:00:00') > today && !confirm('That date is in the future. Save it anyway?')) { e.preventDefault(); return; }
             }
+            // show progress and stop a second tap from saving twice (GET search forms stay usable)
+            if ((f.method || '').toLowerCase() === 'post') {
+                document.body.classList.add('busy');
+                setTimeout(function () { f.querySelectorAll('button[type=submit], button:not([type])').forEach(function (x) { x.disabled = true; }); }, 0);
+            }
+        });
+        // file downloads do not leave the page - stop the progress bar again
+        window.addEventListener('pageshow', function () {
+            document.body.classList.remove('busy');
+            document.querySelectorAll('button[disabled]').forEach(function (x) { x.disabled = false; });
         });
         // inputs with data-autosave save as soon as they change
         document.addEventListener('change', function (e) {
-            if (e.target.hasAttribute && e.target.hasAttribute('data-autosave')) e.target.form.submit();
+            if (e.target.hasAttribute && e.target.hasAttribute('data-autosave')) {
+                document.body.classList.add('busy');
+                if (e.target.form.requestSubmit) e.target.form.requestSubmit(); else e.target.form.submit();
+            }
         });
     </script>
 </body>

@@ -56,7 +56,7 @@
                     <a class="btn small" href="/Documents/@(Uri.EscapeDataString(e.EmpCode))?handler=Download&amp;id=@d.Id">⬇ Open / download</a>
                     <form method="post" asp-page-handler="Delete" asp-route-code="@e.EmpCode" class="inline" data-confirm="Are you sure you want to delete this document?">
                         <input type="hidden" name="id" value="@d.Id" />
-                        <button class="btn small red" type="submit">🗑 Delete</button>
+                        <button class="btn small red" type="submit">Delete</button>
                     </form>
                 </div>
             </div>

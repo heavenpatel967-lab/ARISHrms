@@ -33,7 +33,7 @@
 <div class="card">
     <h2>Monthly loan &amp; deduction timeline</h2>
     <div class="scroll">
-        <table class="t">
+        <table class="t stack">
             <tr><th>Month / Year</th><th>Pending loan</th><th>EMI deducted</th></tr>
             @if (s == null || s.Ledger.Count == 0)
             {
@@ -56,8 +56,8 @@
 </div>
 
 <div class="row" style="margin-bottom:12px">
-    <a class="btn green" href="/Loans/@(ec)?handler=Excel">📊 Export to Excel</a>
-    <a class="btn red" href="/Report/loans/@ec">🖨️ Print / PDF</a>
+    <a class="btn green" href="/Loans/@(ec)?handler=Excel">Export to Excel</a>
+    <a class="btn red" href="/Report/loans/@ec">Print / PDF</a>
     <a class="btn light" href="/Employee/@ec">360 profile</a>
 </div>
 

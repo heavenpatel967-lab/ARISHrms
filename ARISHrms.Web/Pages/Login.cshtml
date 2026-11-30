@@ -3,8 +3,13 @@
 @{
     ViewData["Title"] = "Sign in";
 }
-<div class="card" style="max-width:420px;margin:30px auto">
-    <h2>ARIS HRMS - sign in</h2>
+<div style="text-align:center;margin:28px 0 18px">
+    <img src="/icon.svg" width="72" height="72" alt="" style="border-radius:18px;box-shadow:0 8px 24px rgba(15,23,42,.25)" />
+    <div style="font-size:22px;font-weight:800;margin-top:12px">ARIS HRMS</div>
+    <div class="muted">HR &amp; attendance for ARIS Bathwares</div>
+</div>
+<div class="card" style="max-width:420px;margin:0 auto">
+    <h2>Sign in</h2>
     @if (Model.Error != null)
     {
         <div class="flash err">@Model.Error</div>
@@ -12,7 +17,7 @@
     <form method="post">
         <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
         <div style="margin-bottom:10px">
-            <input style="width:100%" type="text" name="userName" placeholder="User name" autocomplete="username" autocapitalize="none" required />
+            <input style="width:100%" type="text" name="userName" placeholder="User name" autofocus autocomplete="username" autocapitalize="none" required />
         </div>
         <div style="margin-bottom:12px">
             <input style="width:100%" type="password" name="password" placeholder="Password" autocomplete="current-password" required />

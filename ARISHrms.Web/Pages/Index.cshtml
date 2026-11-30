@@ -2,37 +2,49 @@
 @model IndexModel
 @{
     ViewData["Title"] = "Home";
+    int hour = DateTime.Now.Hour;
+    string hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+    var tiles = new List<(string href, string icon, string color, string text, bool admin)>
+    {
+        ("/Employees", "users", "#2563EB", "Employee Master", false),
+        ("/Employees?go=advances", "wallet", "#059669", "Advance Ledger", false),
+        ("/Employees?go=loans", "bank", "#7C3AED", "Loan Ledger", false),
+        ("/Attendance", "clock", "#0E7490", "Attendance & Punches", false),
+        ("/Employees?go=monthly", "calendar", "#0891B2", "Monthly summary", false),
+        ("/Reports", "list", "#D97706", "Late / Absent / History", false),
+        ("/Employees?go=leaves", "map", "#65A30D", "Village Visits", false),
+        ("/Employees?go=documents", "file", "#DB2777", "Documents", false),
+        ("/Employees?status=inactive", "phone", "#0284C7", "Call old employees", false),
+        ("/Dashboard", "chart", "#475569", "Dashboard", false),
+        ("/Data", "refresh", "#DC2626", "Data & Imports", true),
+    };
 }
-<form method="get" action="/Employees" class="card">
-    <div class="row">
-        <input class="grow" type="search" name="q" placeholder="🔍 Card no, code, name or phone" autocomplete="off" />
-        <button class="btn" type="submit">Search</button>
-    </div>
-</form>
 
-<div class="kpis" style="margin-bottom:12px">
-    <div class="kpi green"><div class="l">Active employees</div><div class="v">@Model.Active</div></div>
-    <div class="kpi dark"><div class="l">Left / inactive</div><div class="v">@Model.Left</div></div>
+<div class="card" style="background:linear-gradient(135deg,#0B1220,#1E3A8A);color:#fff">
+    <div style="opacity:.8;font-size:13px">@hello, @(User.Identity?.Name)</div>
+    <div style="font-size:20px;font-weight:800;margin:2px 0 12px">ARIS HRMS</div>
+    <form method="get" action="/Employees">
+        <input style="width:100%;border:0" type="search" name="q" placeholder="Card no, code, name or phone" autocomplete="off" enterkeyhint="search" />
+    </form>
+</div>
+
+<div class="kpis" style="grid-template-columns:1fr 1fr;margin-bottom:14px">
+    <a class="kpi green" href="/Employees?status=active"><div class="l">Active employees</div><div class="v">@Model.Active</div></a>
+    <a class="kpi dark" href="/Employees?status=inactive"><div class="l">Left / inactive</div><div class="v">@Model.Left</div></a>
 </div>
 
 <div class="tiles">
-    <a class="tile" href="/Employees"><span>👥</span>Employee Master</a>
-    <a class="tile" href="/Employees?go=advances"><span>💵</span>Advance Ledger</a>
-    <a class="tile" href="/Employees?go=loans"><span>🏦</span>Loan Ledger</a>
-    <a class="tile" href="/Employees?status=inactive"><span>📞</span>Call old employees</a>
-    <a class="tile" href="/Attendance"><span>⏱️</span>Attendance &amp; Punches</a>
-    <a class="tile" href="/Employees?go=monthly"><span>📅</span>Monthly summary</a>
-    <a class="tile" href="/Reports"><span>📋</span>Late / Absent / History</a>
-    <a class="tile" href="/Employees?go=leaves"><span>🌄</span>Village Visit / Leaves</a>
-    <a class="tile" href="/Employees?go=documents"><span>📁</span>Document Manager</a>
-    <a class="tile" href="/Dashboard"><span>📊</span>Dashboard</a>
-    @if (Ui.IsAdmin(User))
+    @foreach (var t in tiles)
     {
-        <a class="tile" href="/Data"><span>🔄</span>Data &amp; Imports</a>
+        if (t.admin && !Ui.IsAdmin(User)) { continue; }
+        <a class="tile" href="@t.href">
+            <div class="ti" style="background:@t.color">@Icons.Get(t.icon, 24)</div>
+            @t.text
+        </a>
     }
 </div>
 
-<p class="muted" style="margin-top:16px">
-    Same data as the ARIS HRMS desktop app on the office PC. Tip: use your browser's
-    "Add to Home screen" to open this like an app.
+<p class="muted" style="margin-top:18px;text-align:center">
+    Same data as the desktop app on the office PC.<br />
+    Tip: "Add to Home screen" in your browser opens this like an app.
 </p>

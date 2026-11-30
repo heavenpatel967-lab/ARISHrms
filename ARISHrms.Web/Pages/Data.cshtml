@@ -5,7 +5,7 @@
 }
 
 <div class="card ledger" id="sync">
-    <h2>📁 Sync DBFS Folder</h2>
+    <h2>Sync DBFS Folder</h2>
     <p class="muted" style="margin-top:0">The folder on the office PC that contains your .dbf files (mstsal, monsum, MONDATA ...).</p>
     <form method="post" asp-page-handler="Scan" class="row">
         <input class="grow" type="text" name="folder" value="@Model.Folder" placeholder="e.g. D:\EasyPay\DBFS" required />
@@ -67,7 +67,7 @@
 </div>
 
 <div class="card">
-    <h2>🔄 Single .DBF</h2>
+    <h2>Single .DBF</h2>
     <form method="post" asp-page-handler="SingleDbf" enctype="multipart/form-data" class="row">
         <input class="grow" type="file" name="file" accept=".dbf" required />
         <button class="btn grey" type="submit">Sync</button>
@@ -75,7 +75,7 @@
 </div>
 
 <div class="card ledger" id="phones">
-    <h2>📞 Import Phones (Excel)</h2>
+    <h2>Import Phones (Excel)</h2>
     @if (Model.PhonePlan != null)
     {
         var p = Model.PhonePlan;
@@ -137,7 +137,7 @@
 </div>
 
 <div class="card">
-    <h2>📥 Import Advance Limits (CSV)</h2>
+    <h2>Import Advance Limits (CSV)</h2>
     <form method="post" asp-page-handler="Limits" enctype="multipart/form-data" class="row">
         <input class="grow" type="file" name="file" accept=".csv" required />
         <button class="btn purple" type="submit">Import</button>
