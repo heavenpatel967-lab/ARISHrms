@@ -4,6 +4,7 @@ using ARISHrms.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,13 +21,30 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 string dbPath = builder.Configuration["ArisHrms:DatabasePath"];
 if (string.IsNullOrWhiteSpace(dbPath) || !File.Exists(dbPath))
 {
-    Console.Error.WriteLine("ArisHRMS.db not found: " + (dbPath ?? "(not set)"));
-    Console.Error.WriteLine("Open appsettings.json (next to ARISHrms.Web.exe) and set ArisHrms:DatabasePath to the");
-    Console.Error.WriteLine("ArisHRMS.db in the desktop app's folder, e.g.  \"C:\\\\ARISHrms\\\\ArisHRMS.db\"  (use double backslashes).");
-    Console.Error.WriteLine("Press Enter to close.");
-    Console.ReadLine();
+    string msg = "ArisHRMS.db not found: " + (dbPath ?? "(not set)") + Environment.NewLine +
+                 "Open appsettings.json (next to ARISHrms.Web.exe) and set ArisHrms:DatabasePath to the" + Environment.NewLine +
+                 "ArisHRMS.db in the desktop app's folder, e.g.  \"C:\\\\ARISHrms\\\\ArisHRMS.db\"  (use double backslashes).";
+    Console.Error.WriteLine(msg);
+    // when it runs as a Windows service there is no window - leave the reason in a file next to the program
+    try { File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "STARTUP-ERROR.txt"), DateTime.Now + Environment.NewLine + msg); } catch { }
+    if (Environment.UserInteractive)
+    {
+        Console.Error.WriteLine("Press Enter to close.");
+        Console.ReadLine();
+    }
     return 1;
 }
+try { File.Delete(Path.Combine(AppContext.BaseDirectory, "STARTUP-ERROR.txt")); } catch { }
+
+// Runs as a Windows service (starts when the PC is switched on, nobody has to sign in to Windows).
+// Started by double-click it still runs in a normal window.
+builder.Services.AddWindowsService(o => o.ServiceName = "ARISHrmsWeb");
+
+// Sign-in keys kept next to the program, so phones stay signed in after a restart
+var keys = builder.Services.AddDataProtection()
+    .SetApplicationName("ARISHrms.Web")
+    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(AppContext.BaseDirectory, "keys")));
+if (OperatingSystem.IsWindows()) keys.ProtectKeysWithDpapi(protectToLocalMachine: true);
 
 DatabaseInitializer.UseDatabaseFile(dbPath);
 DatabaseInitializer.Initialize();          // same safe CREATE IF NOT EXISTS / add-column-if-missing as the desktop app
@@ -106,6 +124,7 @@ app.MapGet("/icon.svg", () => Results.Text(WebAssets.IconSvg, "image/svg+xml")).
 app.MapRazorPages();
 
 Console.WriteLine("ARIS HRMS web is running. Database: " + DatabaseInitializer.DbPath);
-Console.WriteLine("Keep this window open (or start it automatically - see ARISHrms.Web\\README-WEB.md).");
+if (Environment.UserInteractive)
+    Console.WriteLine("Keep this window open - or run install-service.cmd once, so it starts with the PC (see README-WEB.md).");
 app.Run();
 return 0;

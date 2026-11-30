@@ -63,10 +63,28 @@ If the file isn't found, the program stops and says so. It never creates a new, 
 4. Enter the setup code from `C:\ARISHrmsWeb\SETUP-CODE.txt` (it is also shown in the program window), then choose your user name and password.
 5. Add the other 3 people from **☰ → Web users**.
 
-**To start it automatically when Windows starts:**
+## 3b. Make it start with the PC, without anyone signing in to Windows
 
-1. Press `Win + R`, type `shell:startup` and press Enter.
-2. Put a shortcut to `ARISHrms.Web.exe` in that folder.
+With this, someone only has to switch the PC on. It can stay on the Windows sign-in screen
+and nobody needs to know your Windows password.
+
+1. Close the `ARISHrms.Web.exe` window if it's open.
+2. In `C:\ARISHrmsWeb`, right-click **install-service.cmd** and choose **Run as administrator**.
+   This installs the "ARIS HRMS Web" Windows service, which starts at power-on and restarts itself if it ever stops.
+3. Check that `http://localhost:5080` still opens on the PC.
+   If it doesn't, look for `STARTUP-ERROR.txt` in `C:\ARISHrmsWeb`.
+
+To remove the service, run **uninstall-service.cmd** as administrator. Your files and database stay as they are.
+
+After changing `appsettings.json` or copying a new version, restart the service:
+**Win + R → `services.msc` → ARIS HRMS Web → Restart**. To update the program files, stop the service first.
+
+**Windows settings on the office PC (once):**
+- **Windows password:** give the Windows user account a password, so employees who switch the PC on can't get past the sign-in screen.
+- **No sleep:** Settings → System → Power → Screen and sleep → when plugged in, put the PC to sleep after **Never**.
+  The screen may switch off; the PC must not sleep.
+- **Laptop lid:** Control Panel → Power Options → Choose what closing the lid does → When plugged in: **Do nothing**.
+- **DBFS folder on a network drive:** a service can't see drive letters like `Z:`. Tell me if your DBFS folder is on another PC.
 
 ## 4. Use it from anywhere (free Cloudflare Tunnel)
 
@@ -78,7 +96,8 @@ over https, without opening any port on the router.
    - Add a domain, or buy one in Cloudflare Registrar (about ₹800–1,000 a year).
 2. **Create the tunnel.**
    - Go to **Zero Trust → Networks → Tunnels → Create a tunnel** and choose **Cloudflared**.
-   - On the office PC, run the Windows install command it shows. This installs `cloudflared` as a Windows service.
+   - On the office PC, run the Windows install command it shows, in a terminal opened as administrator.
+     This installs `cloudflared` as a Windows service, so it also runs while nobody is signed in to Windows.
 3. **Add a public hostname** (for example `hrms.yourdomain.com`):
    - Service: `HTTP`
    - URL: `localhost:5080`
@@ -99,7 +118,7 @@ It then opens full screen like an app.
 
 ## Good to know
 
-- **The PC must be on**, with `ARISHrms.Web.exe` running and the DBFS folder reachable.
+- **The PC must be switched on** (the Windows sign-in screen is enough once the service is installed), and the DBFS folder must be reachable.
   The phone reads monsum.DBF and MONDATA.DBF through the PC, from the same folder the desktop app uses.
 - **Print / PDF on a phone:** open the report, tap **Print / Save as PDF**, then choose "Save as PDF" or share it.
 - **Security:**
