@@ -10,7 +10,9 @@ calculated exactly the same way.
 The only change it makes to the database is one new table, `WebUsers`, for the phone logins.
 The desktop app ignores that table.
 
-## Stage 1 (this version)
+## What's in it
+
+Every screen of the desktop app.
 
 - **Sign-in:** users with passwords. An admin can add and remove users, and everyone can change their own password.
 - **Employee Master:**
@@ -28,8 +30,39 @@ The desktop app ignores that table.
 - **Track record on every ledger:** good / bad remarks (add / delete), village-leave dots, and the verdict.
 - **Informed / without-informing leaves:** edited month by month, the same as **Edit** on the PC.
 
-Coming in later stages: Village Visit / Leaves, Attendance & Punches, Late / Absent / History reports,
-monthly attendance summary, Dashboard, Document Manager, and the import buttons (DBF sync, phones, limits CSV).
+- **Attendance & Punches:**
+  - Import .ddd / .ren files, either uploaded from the phone or ticked from the import folder on the PC.
+  - Import the employee master .dbf.
+  - Exceptions or all records, with search.
+  - Edit selected: the same 8 times for every ticked row, with "keep blank as original".
+  - Auto-Fill OUTs, with the audit CSV of the old punches to download.
+  - Export final .ddd, as a .zip download or saved into a folder on the PC.
+- **Monthly attendance summary:** present, week offs, absent, OT, late, early out, missing punch, day by day.
+  You can change the week-off day and the OT rounding. Excel export and Print / PDF.
+- **Late / Absent / History** from MONDATA.DBF, each with Excel export.
+- **Village Visit / Leaves:**
+  - Add a visit and enter the return date later.
+  - Delete a visit.
+  - CSV import with a preview before anything is saved.
+- **Document Manager:**
+  - Upload a file, or a photo straight from the phone camera.
+  - Open / download and delete.
+  - A list of documents expiring in the next 30 days.
+- **Dashboard:** the same counts as the PC, plus who is not back from village leave yet.
+
+**Admins only:**
+- Attendance Settings (always auto-fill, early lunch, week-off date swap)
+- Clear Punches
+- Saving .ddd files to a folder on the PC
+- Changing the import folder or the MONDATA path
+- **Data & Imports:**
+  - Sync DBFS Folder, with a preview and a keep / remove choice
+  - Single .DBF
+  - Import Phones, with a preview
+  - Import Advance Limits CSV
+
+Uploaded documents are stored in the same `Employees\Documents` folder as the desktop app (next to `ArisHRMS.db`),
+so both apps see the same files.
 
 ## 1. Build it (in Visual Studio, on your PC)
 

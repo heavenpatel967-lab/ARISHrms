@@ -1,0 +1,111 @@
+@page "{code?}"
+@model MonthlyModel
+@{
+    var e = Model.Emp;
+    var s = Model.Summary;
+    ViewData["Title"] = "Monthly summary · " + AppData.OrDash(e.FullName);
+    string ec = Uri.EscapeDataString(e.EmpCode);
+    string mp = Model.MonthParam(Model.Month);
+    var cards = new List<(string title, string value, string color, string sub)>();
+    if (s != null)
+    {
+        cards.Add(("Present", s.Present.ToString(), "#16A34A", s.WorkedOnWeekOff > 0 ? $"incl. {s.WorkedOnWeekOff} on week off" : "days with punches"));
+        cards.Add(("Week offs", s.WeekOffs.ToString(), "#7C3AED", s.WorkedOnWeekOff > 0 ? $"+ worked {s.WorkedOnWeekOff} (all OT)" : "not worked"));
+        cards.Add(("Absent", s.Absent.ToString(), s.Absent > 0 ? "#DC2626" : "#0F172A", $"informed {s.AbsentInformed} · without {s.AbsentUninformed}"));
+        cards.Add(("Overtime", MonthlyAttendance.Hm(s.OtMinutes) + " h", "#0E7490", $"on {s.OtDays} day(s)" + (s.WorkedOnWeekOff > 0 ? " incl. week off" : "")));
+        cards.Add(("Worked", MonthlyAttendance.Hm(s.WorkedMinutes) + " h", "#0F172A", "in - out pairs"));
+        cards.Add(("Late", s.LateDays.ToString(), s.LateDays > 0 ? "#D97706" : "#0F172A", $"{s.LateMinutes} min in total"));
+        cards.Add(("Early out", s.EarlyOutDays.ToString(), s.EarlyOutDays > 0 ? "#D97706" : "#0F172A", $"left before {MonthlyAttendance.Clock(s.Shift.End)}"));
+        cards.Add(("Missing punch", s.MissingPunchDays.ToString(), s.MissingPunchDays > 0 ? "#D97706" : "#0F172A", "odd punches, no OT"));
+        cards.Add(("Days counted", s.CountedDays.ToString(), "#475569", s.NotImportedDays > 0 ? $"{s.NotImportedDays} day(s) no data" : "whole month"));
+    }
+}
+
+<div class="card">
+    <div class="row" style="justify-content:space-between">
+        <b>@e.DisplayName</b>
+        <a class="btn small light" href="/Employees?go=monthly">Change</a>
+    </div>
+    <div class="muted" style="margin-top:4px">
+        @(Model.DataFrom.HasValue
+            ? $"Punches imported: {Model.DataFrom:dd-MM-yyyy} to {Model.DataTo:dd-MM-yyyy}. Days outside this range show \"No data\" and are not counted."
+            : "No punches imported yet - use \"1. Import punches\" in Attendance & Punches first.")
+    </div>
+</div>
+
+<div class="card">
+    <div class="row" style="justify-content:space-between">
+        <a class="btn light small" href="@Model.MonthUrl(Model.Month.AddMonths(-1))">‹ Prev</a>
+        <h2 style="margin:0">@Model.Month.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</h2>
+        <a class="btn light small" href="@Model.MonthUrl(Model.Month.AddMonths(1))">Next ›</a>
+    </div>
+    <div class="row" style="margin-top:10px">
+        <form method="post" asp-page-handler="WeekOff" asp-route-code="@e.EmpCode" class="row">
+            <input type="hidden" name="month" value="@mp" />
+            <b>Week off</b>
+            <select name="weekOff" data-autosave>
+                @foreach (var d in MonthlyModel.WeekOffChoices)
+                {
+                    <option value="@d" selected="@(d == Model.WeekOffName ? "selected" : null)">@d</option>
+                }
+            </select>
+            <span class="muted">(@Model.WeekOffSource)</span>
+        </form>
+        <form method="post" asp-page-handler="Rounding" asp-route-code="@e.EmpCode" class="row">
+            <input type="hidden" name="month" value="@mp" />
+            <b>OT rounding</b>
+            <select name="rounding" data-autosave>
+                @for (int i = 0; i < MonthlyModel.RoundingChoices.Length; i++)
+                {
+                    <option value="@i" selected="@((int)Model.Rounding == i ? "selected" : null)">@MonthlyModel.RoundingChoices[i]</option>
+                }
+            </select>
+        </form>
+    </div>
+</div>
+
+@if (Model.Error != null)
+{
+    <div class="flash err">@Model.Error</div>
+}
+
+@if (s != null)
+{
+    <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(105px,1fr));margin-bottom:12px">
+        @foreach (var c in cards)
+        {
+            <div class="card" style="margin:0;padding:10px">
+                <div class="muted" style="font-size:10px;font-weight:700">@c.title.ToUpperInvariant()</div>
+                <div style="font-size:22px;font-weight:800;color:@Ui.Color(c.color)">@c.value</div>
+                <div class="muted" style="font-size:11px">@c.sub</div>
+            </div>
+        }
+    </div>
+
+    <div class="card">
+        <div class="muted">@s.Shift.Label · Rules: @s.RuleText.Replace(s.Shift.Label + "   ·   ", "") · absent days count as Informed unless marked Without informing in Leaves.</div>
+        <div class="scroll" style="margin-top:8px">
+            <table class="t">
+                <tr><th>Date</th><th>Status</th><th>In</th><th>L-Out</th><th>L-In</th><th>Out</th><th>Extra</th><th>Worked</th><th>Late</th><th>Early</th><th>OT</th><th>Note</th></tr>
+                @foreach (var d in s.Days)
+                {
+                    string bg = d.Status == "Absent" ? "#FEF2F2" : d.Status == "Week off" ? "#F5F3FF" : null;
+                    <tr style="@(bg != null ? "background:" + bg : "")">
+                        <td style="white-space:nowrap">@d.DateDisplay</td>
+                        <td style="color:@Ui.Color(d.StatusColor, "#0F172A");font-weight:700;white-space:nowrap">@d.Status</td>
+                        <td>@d.In</td><td>@d.LOut</td><td>@d.LIn</td><td>@d.Out</td><td>@d.Extra</td>
+                        <td>@d.WorkedDisplay</td><td>@d.LateDisplay</td><td>@d.EarlyDisplay</td><td>@d.OtDisplay</td>
+                        <td>@d.Note</td>
+                    </tr>
+                }
+            </table>
+        </div>
+    </div>
+
+    <div class="row">
+        <a class="btn green" href="/Monthly/@(ec)?handler=Excel&amp;month=@mp">📊 Export to Excel</a>
+        <a class="btn red" href="/Report/monthly/@(ec)?month=@mp">🖨️ Print / PDF</a>
+        <a class="btn light" href="/LeaveMarks/@(ec)?month=@mp">Mark leaves</a>
+        <a class="btn light" href="/Attendance?all=true&amp;q=@ec">Punches</a>
+    </div>
+}

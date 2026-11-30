@@ -1,0 +1,163 @@
+@page
+@model AttendanceModel
+@{
+    ViewData["Title"] = "Attendance & Punches";
+    bool admin = Ui.IsAdmin(User);
+}
+
+<div class="card">
+    <h2>1. Import punches (.ddd / .ren)</h2>
+    <form method="post" asp-page-handler="ImportUpload" asp-route-all="@(Model.All ? "true" : null)" asp-route-q="@Model.Q" enctype="multipart/form-data" class="row">
+        <input class="grow" type="file" name="files" accept=".ddd,.ren" multiple required />
+        <button class="btn" type="submit">📥 Import</button>
+    </form>
+
+    @if (!string.IsNullOrWhiteSpace(Model.ImportFolder))
+    {
+        <details style="margin-top:10px">
+            <summary><b>Or pick files from the office PC</b> <span class="muted">(@Model.ImportFolder)</span></summary>
+            @if (Model.FolderFiles.Count == 0)
+            {
+                <p class="muted">No .ddd / .ren files in that folder.</p>
+            }
+            else
+            {
+                <form method="post" asp-page-handler="ImportFolder" style="margin-top:8px">
+                    <div style="max-height:260px;overflow:auto;border:1px solid #E2E8F0;border-radius:8px;padding:6px">
+                        @foreach (var f in Model.FolderFiles)
+                        {
+                            <label class="chk" style="padding:4px 0"><input type="checkbox" name="names" value="@f.Name" />
+                                @f.Name <span class="muted">@f.LastWriteTime.ToString("dd-MMM-yyyy HH:mm", CultureInfo.InvariantCulture)</span></label>
+                        }
+                    </div>
+                    <button class="btn" type="submit" style="margin-top:8px">📥 Import ticked files</button>
+                </form>
+            }
+        </details>
+    }
+    @if (admin)
+    {
+        <details style="margin-top:8px">
+            <summary class="muted">Change the import folder on the office PC</summary>
+            <form method="post" asp-page-handler="ImportFolderPath" class="row" style="margin-top:6px">
+                <input class="grow" type="text" name="folder" value="@Model.ImportFolder" placeholder="e.g. D:\Attendance" />
+                <button class="btn small grey" type="submit">Save</button>
+            </form>
+        </details>
+    }
+    <p class="muted">Importing the same file twice adds its punches twice, same as on the PC.</p>
+</div>
+
+<div class="card">
+    <h2>2. Import employee master (.dbf)</h2>
+    <form method="post" asp-page-handler="ImportDbf" enctype="multipart/form-data" class="row">
+        <input class="grow" type="file" name="file" accept=".dbf" required />
+        <button class="btn green" type="submit">📂 Import</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Tools</h2>
+    <div class="row">
+        <form method="post" asp-page-handler="AutoCorrect" class="inline"
+              data-confirm="This will auto-fill missing gaps, round early 'Machine Rush' departures, and process special permission skipped lunches. Proceed?">
+            <button class="btn purple" type="submit">✨ Auto-Fill OUTs</button>
+        </form>
+        <a class="btn" style="background:#0E7490" href="/Monthly">📅 Monthly Summary</a>
+        @if (admin)
+        {
+            <a class="btn grey" href="/AttendanceSettings">⚙️ Settings</a>
+            <form method="post" asp-page-handler="Clear" class="inline"
+                  data-confirm="Are you sure you want to delete all attendance punches? (Your Employee Master Data will be kept).">
+                <button class="btn red" type="submit">🗑️ Clear Punches</button>
+            </form>
+        }
+    </div>
+    @if (Model.AuditToken != null)
+    {
+        <div class="flash ok" style="margin-top:10px">
+            Backup of the old (erased) punches:
+            <a href="/Attendance?handler=Audit&amp;token=@Model.AuditToken">⬇ Download audit CSV</a>
+        </div>
+    }
+</div>
+
+<div class="card">
+    <h2>📤 Export final .ddd</h2>
+    <p class="muted" style="margin-top:0">One file per day for the records listed below (@Model.Total record(s), all pages).</p>
+    <div class="row">
+        <a class="btn" style="background:#0F172A" href="@Model.ListUrl(1, null, "handler=ExportZip")">⬇ Download .zip</a>
+    </div>
+    @if (admin)
+    {
+        <form method="post" asp-page-handler="ExportFolder" asp-route-all="@(Model.All ? "true" : null)" asp-route-q="@Model.Q" class="row" style="margin-top:8px">
+            <input class="grow" type="text" name="folder" value="@Model.ExportFolder" placeholder="Folder on the office PC, e.g. D:\EasyPay\Import" />
+            <button class="btn small" style="background:#0F172A" type="submit">Save on the PC</button>
+        </form>
+    }
+</div>
+
+<form method="get" class="card">
+    <div class="row">
+        <input class="grow" type="search" name="q" value="@Model.Q" placeholder="Search code, card no or name" />
+        <label class="chk"><input type="checkbox" name="all" value="true" checked="@(Model.All ? "checked" : null)" /> Show ALL records</label>
+        <button class="btn" type="submit">Find</button>
+        <a class="btn light" href="/Attendance">Clear</a>
+    </div>
+</form>
+
+<form method="get" action="/AttendanceEdit" class="card">
+    <input type="hidden" name="returnUrl" value="@Model.ListUrl(Model.P)" />
+    <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">@(Model.All ? "📋 All attendance records" : "⚠️ Exceptions (missing punches)") @(string.IsNullOrWhiteSpace(Model.Q) ? "" : "- searching: " + Model.Q)</h2>
+        <span class="muted">@Model.Total record(s)</span>
+    </div>
+    <div class="row" style="margin:8px 0">
+        <label class="chk"><input type="checkbox" onclick="document.querySelectorAll('input[name=ids]').forEach(function(c){c.checked=this.checked}.bind(this))" /> Select all on this page</label>
+        <button class="btn" style="background:#F59E0B" type="submit">✏️ Edit selected</button>
+    </div>
+    <div class="scroll">
+        <table class="t">
+            <tr><th></th><th>Code</th><th>Name</th><th>Cat</th><th>Shift</th><th>Date</th><th>In</th><th>L-Out</th><th>L-In</th><th>Out</th><th>P5</th><th>P6</th><th>P7</th><th>P8</th><th>Exc.</th></tr>
+            @if (Model.Rows.Count == 0)
+            {
+                <tr><td colspan="15" class="muted">No records.</td></tr>
+            }
+            @foreach (var r in Model.Rows)
+            {
+                <tr style="@(r.IsException ? "background:#FEF2F2" : "")">
+                    <td><input type="checkbox" name="ids" value="@r.Id" /></td>
+                    <td>@r.EmpCode</td>
+                    <td style="white-space:nowrap">@r.FullName</td>
+                    <td>@r.Category</td>
+                    <td>@r.Shift</td>
+                    <td style="white-space:nowrap"><a href="/Monthly/@Uri.EscapeDataString(r.EmpCode ?? "")?month=@r.WorkDate.ToString("yyyy-MM", CultureInfo.InvariantCulture)">@r.WorkDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)</a></td>
+                    <td>@Ui.Hm(r.PunchIn)</td>
+                    <td>@Ui.Hm(r.LunchOut)</td>
+                    <td>@Ui.Hm(r.LunchIn)</td>
+                    <td>@Ui.Hm(r.PunchOut)</td>
+                    <td>@Ui.Hm(r.Punch5)</td>
+                    <td>@Ui.Hm(r.Punch6)</td>
+                    <td>@Ui.Hm(r.Punch7)</td>
+                    <td>@Ui.Hm(r.Punch8)</td>
+                    <td>@(r.IsException ? "⚠️" : "")</td>
+                </tr>
+            }
+        </table>
+    </div>
+</form>
+
+@if (Model.Pages > 1)
+{
+    <div class="row" style="justify-content:center">
+        @if (Model.P > 1)
+        {
+            <a class="btn light" href="@Model.ListUrl(Model.P - 1)">‹ Previous</a>
+        }
+        <span class="muted">Page @Model.P of @Model.Pages</span>
+        @if (Model.P < Model.Pages)
+        {
+            <a class="btn light" href="@Model.ListUrl(Model.P + 1)">Next ›</a>
+        }
+    </div>
+}

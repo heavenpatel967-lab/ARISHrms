@@ -1,0 +1,47 @@
+@page
+@model AttendanceSettingsModel
+@{
+    ViewData["Title"] = "Attendance settings";
+}
+@foreach (var block in new[] {
+    (kind: "auto", title: "Always Auto-Fill (Directors / Managers)", list: Model.AutoFill),
+    (kind: "early", title: "Shift exception: allow early lunch", list: Model.EarlyLunch) })
+{
+    <div class="card">
+        <h2>@block.title</h2>
+        <form method="post" asp-page-handler="Add" class="row">
+            <input type="hidden" name="kind" value="@block.kind" />
+            <input type="text" name="code" placeholder="4-digit code" inputmode="numeric" maxlength="4" style="width:130px" required />
+            <button class="btn small" type="submit">Add</button>
+        </form>
+        <ul class="list" style="margin-top:8px">
+            @if (block.list.Count == 0)
+            {
+                <li class="muted">None.</li>
+            }
+            @foreach (var c in block.list)
+            {
+                <li class="row" style="justify-content:space-between">
+                    <span>@c</span>
+                    <form method="post" asp-page-handler="Remove" class="inline">
+                        <input type="hidden" name="kind" value="@block.kind" />
+                        <input type="hidden" name="code" value="@c" />
+                        <button class="btn small light" type="submit">Remove</button>
+                    </form>
+                </li>
+            }
+        </ul>
+    </div>
+}
+
+<div class="card">
+    <h2 style="color:#DC2626">Trick legacy system (move week-off punches)</h2>
+    <form method="post" asp-page-handler="Swap" class="row"
+          data-confirm="Are you sure you want to move ALL attendance records from the first date to the second? This makes the legacy software calculate regular hours instead of overtime on week-offs.">
+        <label>From <input type="date" name="from" required /></label>
+        <label>To <input type="date" name="to" required /></label>
+        <button class="btn red" type="submit">Apply swap</button>
+    </form>
+</div>
+
+<a class="btn light" href="/Attendance">‹ Back to Attendance</a>

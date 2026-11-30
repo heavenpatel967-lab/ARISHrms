@@ -25,6 +25,10 @@ namespace ARISHrms.Web
         public static string Pct(double part, double total) =>
             (total <= 0 ? 0 : part * 100.0 / total).ToString("0.##", CultureInfo.InvariantCulture) + "%";
 
+        public static bool IsAdmin(System.Security.Claims.ClaimsPrincipal user) => user?.HasClaim(WebUserStore.AdminClaim, "1") == true;
+
+        public static string Hm(DateTime? t) => t.HasValue ? t.Value.ToString("HH:mm", CultureInfo.InvariantCulture) : "";
+
         public static string Date(DateTime d) => d.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);
         public static string Date(DateTime? d) => d.HasValue ? Date(d.Value) : "";
     }

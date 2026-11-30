@@ -90,6 +90,8 @@ builder.Services.AddRazorPages(o =>
     o.Conventions.AllowAnonymousToPage("/Setup");
     o.Conventions.AllowAnonymousToPage("/Error");
     o.Conventions.AuthorizePage("/Users", "Admin");
+    o.Conventions.AuthorizePage("/Data", "Admin");
+    o.Conventions.AuthorizePage("/AttendanceSettings", "Admin");
 });
 
 // Cloudflare Tunnel (cloudflared on this PC) forwards https requests to http://localhost

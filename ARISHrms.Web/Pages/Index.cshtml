@@ -20,6 +20,16 @@
     <a class="tile" href="/Employees?go=advances"><span>💵</span>Advance Ledger</a>
     <a class="tile" href="/Employees?go=loans"><span>🏦</span>Loan Ledger</a>
     <a class="tile" href="/Employees?status=inactive"><span>📞</span>Call old employees</a>
+    <a class="tile" href="/Attendance"><span>⏱️</span>Attendance &amp; Punches</a>
+    <a class="tile" href="/Employees?go=monthly"><span>📅</span>Monthly summary</a>
+    <a class="tile" href="/Reports"><span>📋</span>Late / Absent / History</a>
+    <a class="tile" href="/Employees?go=leaves"><span>🌄</span>Village Visit / Leaves</a>
+    <a class="tile" href="/Employees?go=documents"><span>📁</span>Document Manager</a>
+    <a class="tile" href="/Dashboard"><span>📊</span>Dashboard</a>
+    @if (Ui.IsAdmin(User))
+    {
+        <a class="tile" href="/Data"><span>🔄</span>Data &amp; Imports</a>
+    }
 </div>
 
 <p class="muted" style="margin-top:16px">

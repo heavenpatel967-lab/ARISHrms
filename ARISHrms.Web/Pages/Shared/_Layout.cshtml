@@ -91,9 +91,16 @@
                     <a href="/Employees">👥 Employee Master</a>
                     <a href="/Employees?go=advances">💵 Advance Ledger</a>
                     <a href="/Employees?go=loans">🏦 Loan Ledger</a>
+                    <a href="/Attendance">⏱️ Attendance &amp; Punches</a>
+                    <a href="/Employees?go=monthly">📅 Monthly summary</a>
+                    <a href="/Reports">📋 Late / Absent / History</a>
+                    <a href="/Employees?go=leaves">🌄 Village Visit / Leaves</a>
+                    <a href="/Employees?go=documents">📁 Document Manager</a>
+                    <a href="/Dashboard">📊 Dashboard</a>
                     <a href="/Account">🔑 Change my password</a>
                     @if (isAdmin)
                     {
+                        <a href="/Data">🔄 Data &amp; Imports</a>
                         <a href="/Users">🛡️ Web users</a>
                     }
                     <form method="post" asp-page="/Logout" class="inline">
@@ -122,14 +129,15 @@
             <a href="/"><span>🏠</span>Home</a>
             <a href="/Employees"><span>👥</span>Employees</a>
             <a href="/Employees?go=advances"><span>💵</span>Advances</a>
-            <a href="/Employees?go=loans"><span>🏦</span>Loans</a>
+            <a href="/Attendance"><span>⏱️</span>Attendance</a>
         </nav>
     }
 
     <script>
         // forms with data-confirm ask first; data-future asks before saving a date in the future
         document.addEventListener('submit', function (e) {
-            var f = e.target, m = f.getAttribute('data-confirm');
+            var f = e.target, b = e.submitter;
+            var m = (b && b.getAttribute && b.getAttribute('data-confirm')) || f.getAttribute('data-confirm');
             if (m && !confirm(m)) { e.preventDefault(); return; }
             if (f.hasAttribute('data-future')) {
                 var d = f.querySelector('input[name=date]');

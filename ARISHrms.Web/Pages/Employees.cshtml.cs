@@ -25,9 +25,16 @@ namespace ARISHrms.Web.Pages
         public List<string> Desigs { get; private set; } = new List<string>();
         public List<string> Cats { get; private set; } = new List<string>();
 
-        public string Heading => Go == "advances" ? "Pick an employee - Advance Ledger"
-                               : Go == "loans" ? "Pick an employee - Loan Ledger"
-                               : "Employee Master";
+        public string Heading => Go switch
+        {
+            "advances" => "Pick an employee - Advance Ledger",
+            "loans" => "Pick an employee - Loan Ledger",
+            "monthly" => "Pick an employee - Monthly summary",
+            "leaves" => "Pick an employee - Village Visit / Leaves",
+            "documents" => "Pick an employee - Documents",
+            "history" => "Pick an employee - Attendance history",
+            _ => "Employee Master"
+        };
 
         public void OnGet()
         {
@@ -95,9 +102,16 @@ namespace ARISHrms.Web.Pages
         public string LinkFor(Employee e)
         {
             string code = Uri.EscapeDataString(e.EmpCode ?? "");
-            return Go == "advances" ? "/Advances/" + code
-                 : Go == "loans" ? "/Loans/" + code
-                 : "/Employee/" + code;
+            return Go switch
+            {
+                "advances" => "/Advances/" + code,
+                "loans" => "/Loans/" + code,
+                "monthly" => "/Monthly/" + code,
+                "leaves" => "/Leaves/" + code,
+                "documents" => "/Documents/" + code,
+                "history" => "/Reports?tab=history&code=" + code,
+                _ => "/Employee/" + code
+            };
         }
 
         /// <summary>This list with the same filters - another page number, or the Excel download.</summary>

@@ -1,0 +1,128 @@
+@page
+@model ReportsModel
+@{
+    ViewData["Title"] = "Late / Absent / History";
+    bool daily = Model.Tab != "history";
+}
+
+<div class="row" style="margin-bottom:10px">
+    <a class="btn @(daily ? "" : "light")" href="/Reports?tab=daily">Daily late / absent</a>
+    <a class="btn @(daily ? "light" : "")" href="/Reports?tab=history">Employee history</a>
+</div>
+
+@if (daily)
+{
+    <form method="get" class="card">
+        <input type="hidden" name="tab" value="daily" />
+        <div class="row">
+            <input type="date" name="date" value="@AppData.Iso(Model.DayValue)" required />
+            <input class="grow" type="search" name="q" value="@Model.Q" placeholder="Filter: card, code or name" />
+            <button class="btn" type="submit">Run report</button>
+        </div>
+    </form>
+
+    @if (!string.IsNullOrEmpty(Model.Info))
+    {
+        <div class="card"><b>@Model.Info</b></div>
+    }
+
+    @if (Model.Ran)
+    {
+        <div class="card">
+            <div class="row" style="justify-content:space-between">
+                <h2 style="margin:0">⏰ Late punching (@Model.Late.Count)</h2>
+                <a class="btn small green" href="@Model.DailyUrl("ExportDaily", "late")">📊 Excel</a>
+            </div>
+            <div class="scroll">
+                <table class="t">
+                    <tr><th>Card</th><th>Code</th><th>Name</th><th>Department</th><th>Punch</th></tr>
+                    @foreach (var x in Model.Late)
+                    {
+                        <tr><td>@x.CardNumber</td><td>@x.EmployeeCode</td><td><a href="/Employee/@Uri.EscapeDataString(x.EmployeeCode)">@x.EmployeeName</a></td><td>@x.Department</td><td style="color:#D97706;font-weight:700">@x.PunchTimeStr</td></tr>
+                    }
+                </table>
+            </div>
+        </div>
+        <div class="card">
+            <div class="row" style="justify-content:space-between">
+                <h2 style="margin:0">❌ Absent (@Model.Absent.Count)</h2>
+                <a class="btn small green" href="@Model.DailyUrl("ExportDaily", "absent")">📊 Excel</a>
+            </div>
+            <div class="scroll">
+                <table class="t">
+                    <tr><th>Card</th><th>Code</th><th>Name</th><th>Department</th></tr>
+                    @foreach (var x in Model.Absent)
+                    {
+                        <tr><td>@x.CardNumber</td><td>@x.EmployeeCode</td><td><a href="/Employee/@Uri.EscapeDataString(x.EmployeeCode)">@x.EmployeeName</a></td><td>@x.Department</td></tr>
+                    }
+                </table>
+            </div>
+        </div>
+    }
+}
+else
+{
+    <form method="get" class="card">
+        <input type="hidden" name="tab" value="history" />
+        <div class="row">
+            <input class="grow" type="text" name="code" value="@Model.Code" placeholder="Emp code or card no" required />
+            <label>From <input type="date" name="from" value="@AppData.Iso(Model.FromValue)" /></label>
+            <label>To <input type="date" name="to" value="@AppData.Iso(Model.ToValue)" /></label>
+            <button class="btn" type="submit">Run history</button>
+        </div>
+        @if (Model.HistoryEmp != null)
+        {
+            <div class="muted" style="margin-top:6px">@Model.HistoryEmp.DisplayName</div>
+        }
+    </form>
+
+    @if (!string.IsNullOrEmpty(Model.Info))
+    {
+        <div class="card"><b>@Model.Info</b></div>
+    }
+
+    @if (Model.Ran && Model.History.Count > 0)
+    {
+        <div class="card">
+            <div class="row" style="justify-content:space-between">
+                <h2 style="margin:0">History</h2>
+                <div class="row">
+                    <a class="btn small light" href="/LeaveMarks/@Uri.EscapeDataString(Model.HistoryEmp.EmpCode)">✏️ Mark leaves</a>
+                    <a class="btn small green" href="@Model.HistoryUrl("ExportHistory")">📊 Excel</a>
+                </div>
+            </div>
+            <div class="scroll">
+                <table class="t">
+                    <tr><th>Date</th><th>In</th><th>Out</th><th>Status</th><th>Leave type</th><th>Note</th></tr>
+                    @foreach (var x in Model.History)
+                    {
+                        <tr>
+                            <td style="white-space:nowrap">@x.DateStr</td><td>@x.InTime</td><td>@x.OutTime</td>
+                            <td style="color:@Ui.Color(x.StatusColor, "#0F172A");font-weight:700">@x.Status</td>
+                            <td style="color:@(x.IsAbsent ? Ui.Color(x.LeaveColor) : "inherit")">@x.LeaveType</td>
+                            <td>@x.LeaveNote</td>
+                        </tr>
+                    }
+                </table>
+            </div>
+        </div>
+    }
+    @if (Model.LeaveView != null)
+    {
+        <div class="card"><partial name="_LeaveMonths" model="Model.LeaveView" /></div>
+    }
+}
+
+<div class="card">
+    <div class="muted">MONDATA file: <b>@(string.IsNullOrWhiteSpace(Model.MonDataPath) ? "not found" : Model.MonDataPath)</b></div>
+    @if (Ui.IsAdmin(User))
+    {
+        <details style="margin-top:6px">
+            <summary class="muted">Change (admin)</summary>
+            <form method="post" asp-page-handler="MonData" class="row" style="margin-top:6px">
+                <input class="grow" type="text" name="path" value="@Model.MonDataPath" placeholder="e.g. D:\EasyPay\DBFS\MONDATA.DBF" />
+                <button class="btn small grey" type="submit">Save</button>
+            </form>
+        </details>
+    }
+</div>

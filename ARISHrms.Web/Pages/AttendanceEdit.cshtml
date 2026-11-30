@@ -1,0 +1,35 @@
+@page
+@model AttendanceEditModel
+@{
+    ViewData["Title"] = "Edit selected punches";
+    string[] labels = { "In", "L-Out", "L-In", "Out", "P5", "P6", "P7", "P8" };
+}
+<div class="card">
+    <h2>Edit @Model.Rows.Count record(s)</h2>
+    <div class="muted">
+        @string.Join(", ", Model.Rows.Take(12).Select(r => $"{r.EmpCode} {r.WorkDate:dd-MM-yyyy}"))@(Model.Rows.Count > 12 ? ", ..." : "")
+    </div>
+    <form method="post" style="margin-top:10px">
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+        @foreach (var r in Model.Rows)
+        {
+            <input type="hidden" name="ids" value="@r.Id" />
+        }
+        <label class="chk" style="color:#C0392B;font-weight:700;margin-bottom:10px">
+            <input type="checkbox" name="keepBlank" value="true" checked /> If a box is blank, KEEP the original punch
+        </label>
+        <input type="hidden" name="keepBlank" value="false" />
+        <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
+            @for (int i = 0; i < 8; i++)
+            {
+                <label><span class="muted">@labels[i]</span><br />
+                    <input type="time" name="t" value="@Model.Prefill[i]" style="width:100%" /></label>
+            }
+        </div>
+        <p class="muted">Times before 06:00 count as the next day (night shift). Saved records stop being exceptions.</p>
+        <div class="row">
+            <button class="btn" style="background:#F39C12" type="submit">Apply to selected</button>
+            <a class="btn light" href="@Model.ReturnUrl">Cancel</a>
+        </div>
+    </form>
+</div>
