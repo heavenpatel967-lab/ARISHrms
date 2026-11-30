@@ -1,0 +1,23 @@
+@page
+@model SetupModel
+@{
+    ViewData["Title"] = "First-time setup";
+}
+<div class="card" style="max-width:460px;margin:30px auto">
+    <h2>Create the first admin user</h2>
+    <p class="muted">
+        The one-time setup code is in <b>SETUP-CODE.txt</b> next to ARISHrms.Web.exe on the office PC,
+        and in the program's window.
+    </p>
+    @if (Model.Error != null)
+    {
+        <div class="flash err">@Model.Error</div>
+    }
+    <form method="post">
+        <div style="margin-bottom:10px"><input style="width:100%" type="text" name="code" placeholder="Setup code" autocomplete="off" autocapitalize="characters" required /></div>
+        <div style="margin-bottom:10px"><input style="width:100%" type="text" name="userName" placeholder="User name (e.g. heaven)" autocapitalize="none" required /></div>
+        <div style="margin-bottom:10px"><input style="width:100%" type="password" name="password" placeholder="Password (at least 8 characters)" autocomplete="new-password" required /></div>
+        <div style="margin-bottom:12px"><input style="width:100%" type="password" name="confirm" placeholder="Password again" autocomplete="new-password" required /></div>
+        <button class="btn" type="submit" style="width:100%">Create admin and sign in</button>
+    </form>
+</div>

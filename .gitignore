@@ -370,3 +370,7 @@ DbfScanReport_*.txt
 *.DBF
 *.ddd
 *.ren
+
+# ARIS HRMS web: one-time setup code and local publish output
+SETUP-CODE.txt
+publish-web/

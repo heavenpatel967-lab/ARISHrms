@@ -1,0 +1,80 @@
+@model Report
+<div class="report">
+    <div class="rhead">
+        <div class="company">@Model.Company</div>
+        <h1>@Model.Title</h1>
+        <div class="sub">@Model.Subtitle</div>
+        <div class="printed">Printed @Model.Printed.ToString("dd-MMM-yyyy HH:mm", CultureInfo.InvariantCulture)</div>
+    </div>
+
+    @foreach (var b in Model.Blocks)
+    {
+        if (b is ReportHeading h)
+        {
+            <h2>@h.Text</h2>
+        }
+        else if (b is ReportFields f)
+        {
+            <table class="fields">
+                @foreach (var it in f.Items)
+                {
+                    <tr><th>@it.Label</th><td style="@Ui.CellStyle(it.Value)">@it.Value.Text</td></tr>
+                }
+            </table>
+        }
+        else if (b is ReportNote n)
+        {
+            <p class="note" style="color:@Ui.Color(n.Color, "#555555")">@n.Text</p>
+        }
+        else if (b is ReportDots dots)
+        {
+            <div class="rdots">
+                <b>@dots.Label</b> <span>@dots.Text</span>
+                <div class="dots">
+                    @foreach (var d in dots.Dots)
+                    {
+                        <span class="dot" style="background:@Ui.Color(d.Color)" title="@d.Month"></span>
+                    }
+                </div>
+            </div>
+        }
+        else if (b is ReportTable t)
+        {
+            double total = t.Widths.Sum();
+            <table class="rt">
+                @if (t.Widths.Count == t.Headers.Count && total > 0)
+                {
+                    <colgroup>
+                        @foreach (var w in t.Widths)
+                        {
+                            <col style="width:@Ui.Pct(w, total)" />
+                        }
+                    </colgroup>
+                }
+                <thead><tr>
+                    @foreach (var head in t.Headers)
+                    {
+                        <th>@head</th>
+                    }
+                </tr></thead>
+                <tbody>
+                    @if (t.Rows.Count == 0)
+                    {
+                        <tr><td colspan="@t.Headers.Count" class="empty">@t.EmptyText</td></tr>
+                    }
+                    @for (int i = 0; i < t.Rows.Count; i++)
+                    {
+                        string bg = i < t.RowBackgrounds.Count ? t.RowBackgrounds[i] : null;
+                        <tr style="@(bg != null ? "background:" + Ui.Color(bg, "#FFFFFF") : "")">
+                            @foreach (var c in t.Rows[i])
+                            {
+                                <td style="@Ui.CellStyle(c)">@c.Text</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    }
+    <div class="end">End of report · @Model.RowCount row(s)</div>
+</div>

@@ -1,0 +1,114 @@
+@page
+@model EmployeesModel
+@{
+    ViewData["Title"] = Model.Heading;
+}
+<form method="get" class="card">
+    @if (!string.IsNullOrEmpty(Model.Go))
+    {
+        <input type="hidden" name="go" value="@Model.Go" />
+    }
+    <div class="row">
+        <input class="grow" type="search" name="q" value="@Model.Q" placeholder="🔍 Card no, code, name or phone" autocomplete="off" />
+        <button class="btn" type="submit">Search</button>
+    </div>
+    <details style="margin-top:8px" open="@(string.IsNullOrEmpty(Model.Dept) && string.IsNullOrEmpty(Model.Desig) && string.IsNullOrEmpty(Model.Cat) && string.IsNullOrEmpty(Model.Status) ? null : "open")">
+        <summary class="muted">Filters</summary>
+        <div class="row" style="margin-top:8px">
+            <select name="status" class="grow">
+                <option value="" selected="@(string.IsNullOrEmpty(Model.Status) ? "selected" : null)">All statuses</option>
+                <option value="active" selected="@(Model.Status == "active" ? "selected" : null)">Active (Y)</option>
+                <option value="inactive" selected="@(Model.Status == "inactive" ? "selected" : null)">Inactive / left (N)</option>
+            </select>
+            <select name="dept" class="grow">
+                <option value="">All departments</option>
+                @foreach (var d in Model.Depts)
+                {
+                    <option value="@d" selected="@(d == Model.Dept ? "selected" : null)">@d</option>
+                }
+            </select>
+            <select name="desig" class="grow">
+                <option value="">All designations</option>
+                @foreach (var d in Model.Desigs)
+                {
+                    <option value="@d" selected="@(d == Model.Desig ? "selected" : null)">@d</option>
+                }
+            </select>
+            <select name="cat" class="grow">
+                <option value="">All categories</option>
+                @foreach (var c in Model.Cats)
+                {
+                    <option value="@c" selected="@(c == Model.Cat ? "selected" : null)">@c</option>
+                }
+            </select>
+        </div>
+        <div class="row" style="margin-top:8px">
+            <button class="btn" type="submit">Apply</button>
+            <a class="btn light" href="@Model.ResetUrl">Reset filters</a>
+        </div>
+    </details>
+</form>
+
+<div class="row" style="justify-content:space-between;margin-bottom:8px">
+    <b>@Model.Total employee(s)</b>
+    <a class="btn small green" href="@Model.ListUrl(1, true)">📊 Export to Excel</a>
+</div>
+
+<div class="card" style="padding:4px 12px">
+    @if (Model.Shown.Count == 0)
+    {
+        <p class="muted">No employee matches.</p>
+    }
+    <ul class="list">
+        @foreach (var e in Model.Shown)
+        {
+            bool left = AppData.IsLeft(e);
+            var phones = AppData.PhoneLinks(e.Phone);
+            <li>
+                <a href="@Model.LinkFor(e)" style="color:inherit;display:block">
+                    <div class="row" style="justify-content:space-between">
+                        <b>@AppData.OrDash(e.FullName)</b>
+                        <span class="badge" style="background:@(left ? "#DC2626" : "#16A34A")">@(left ? "Left" : "Active")</span>
+                    </div>
+                    <div class="muted">
+                        @e.EmpCode @if (!string.IsNullOrWhiteSpace(e.CardNo)) { <text>· card @e.CardNo</text> }
+                        · @AppData.OrDash(e.DepartmentName) · @AppData.OrDash(e.CategoryName)
+                        @if (left && !string.IsNullOrWhiteSpace(e.LeavingDisplay)) { <text>· left on @e.LeavingDisplay</text> }
+                    </div>
+                </a>
+                @if (phones.Count > 0)
+                {
+                    <div class="row" style="margin-top:6px">
+                        @foreach (var p in phones)
+                        {
+                            <a class="btn small sky" href="tel:@p.Tel">📞 @p.Display</a>
+                            @if (p.WhatsApp != null)
+                            {
+                                <a class="btn small green" href="https://wa.me/@p.WhatsApp" target="_blank" rel="noopener">WhatsApp</a>
+                            }
+                        }
+                    </div>
+                }
+                else if (!string.IsNullOrWhiteSpace(e.Phone))
+                {
+                    <div class="muted">📞 @e.Phone</div>
+                }
+            </li>
+        }
+    </ul>
+</div>
+
+@if (Model.Pages > 1)
+{
+    <div class="row" style="justify-content:center">
+        @if (Model.P > 1)
+        {
+            <a class="btn light" href="@Model.ListUrl(Model.P - 1, false)">‹ Previous</a>
+        }
+        <span class="muted">Page @Model.P of @Model.Pages</span>
+        @if (Model.P < Model.Pages)
+        {
+            <a class="btn light" href="@Model.ListUrl(Model.P + 1, false)">Next ›</a>
+        }
+    </div>
+}

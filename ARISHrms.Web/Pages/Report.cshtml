@@ -1,0 +1,53 @@
+@page "{kind}/{code}"
+@model ReportModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>@Model.Doc.Title - @Model.Doc.Subtitle</title>
+    <style>
+        body { font-family: Arial, Helvetica, sans-serif; color:#111; margin:0; background:#F1F5F9; font-size:13px; }
+        .bar { position:sticky; top:0; background:#0F172A; padding:10px; display:flex; gap:8px; }
+        .bar a, .bar button { background:#2563EB; color:#fff; border:0; border-radius:8px; padding:10px 14px; font-weight:700; font-size:14px; text-decoration:none; cursor:pointer; }
+        .bar a { background:#475569; }
+        .report { background:#fff; max-width:900px; margin:12px auto; padding:18px; }
+        .rhead { text-align:center; border-bottom:2px solid #111; padding-bottom:8px; margin-bottom:10px; }
+        .company { font-weight:700; letter-spacing:1px; }
+        h1 { font-size:18px; margin:4px 0; }
+        .sub { font-size:14px; }
+        .printed { color:#555; font-size:11px; margin-top:4px; }
+        h2 { font-size:13px; background:#E2E8F0; padding:5px 8px; margin:14px 0 6px; }
+        table { width:100%; border-collapse:collapse; }
+        table.fields th { text-align:left; width:40%; font-weight:600; color:#333; padding:3px 6px; vertical-align:top; }
+        table.fields td { padding:3px 6px; }
+        table.rt th { text-align:left; border-bottom:1px solid #333; padding:4px; font-size:12px; }
+        table.rt td { border-bottom:1px solid #DDD; padding:4px; vertical-align:top; word-break:break-word; }
+        table.rt thead { display:table-header-group; }
+        table.rt tr { page-break-inside:avoid; }
+        .empty { color:#777; font-style:italic; }
+        .note { font-size:12px; }
+        .rdots { margin:6px 0; }
+        .dots { display:flex; gap:5px; margin-top:4px; }
+        .dot { width:12px; height:12px; border-radius:50%; display:inline-block; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+        .end { margin-top:14px; text-align:center; color:#555; font-size:11px; }
+        @@media print {
+            body { background:#fff; }
+            .bar { display:none; }
+            .report { margin:0; padding:0; max-width:none; }
+            h2, tr { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bar">
+        <a href="@Model.BackUrl">‹ Back</a>
+        <button type="button" onclick="window.print()">🖨️ Print / Save as PDF</button>
+    </div>
+    <partial name="_Report" model="Model.Doc" />
+</body>
+</html>

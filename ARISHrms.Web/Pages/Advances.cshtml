@@ -1,0 +1,111 @@
+@page "{code?}"
+@model AdvancesModel
+@{
+    var d = Model.Data;
+    var e = d.Emp;
+    string ec = Uri.EscapeDataString(e.EmpCode);
+    ViewData["Title"] = "Advances · " + AppData.OrDash(e.FullName);
+    var tr = new TrackRecordView { EmpCode = e.EmpCode, Data = TrackRecordData.For(e.EmpCode), ReturnUrl = Model.ReturnUrl };
+}
+
+<div class="card">
+    <div class="row" style="justify-content:space-between">
+        <div><b>@e.DisplayName</b></div>
+        <a class="btn small light" href="/Employees?go=advances">Change</a>
+    </div>
+</div>
+
+<div class="kpis" style="margin-bottom:12px">
+    <div class="kpi"><div class="l">Total advances taken</div><div class="v">@Ui.Money(d.Summary?.Total ?? 0)</div></div>
+    <div class="kpi"><div class="l">Advance health (limit)</div><div class="v">@(d.Summary == null ? "0 / 0" : d.Summary.SafeCount + " / " + d.Summary.Items.Count) Safe</div></div>
+    <div class="kpi"><div class="l">Last 6 months trend</div><partial name="_Dots" model="d.TrendDots" /></div>
+    <div class="kpi"><div class="l">Advance taken (last 6 months)</div><div class="v">@d.TakenText</div><partial name="_Dots" model="d.TakenDots" /></div>
+</div>
+
+<div class="card">
+    <form method="post" asp-page-handler="Limit" asp-route-code="@e.EmpCode" class="row">
+        <b>Monthly limit (₹)</b>
+        <input type="text" name="limit" value="@(d.Limit.ToString("0", CultureInfo.InvariantCulture))" inputmode="decimal" style="width:120px" />
+        <button class="btn small" type="submit">Save limit</button>
+    </form>
+    <div class="muted" style="margin-top:6px">A month above this limit is red.</div>
+</div>
+
+<div class="card">
+    <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">Monthly advances (latest first)</h2>
+    </div>
+    <div class="muted" style="margin:4px 0 10px">@d.TakenSummary · tick = advance handed over, then pick the real date</div>
+
+    <details style="margin-bottom:10px">
+        <summary class="btn sky small">➕ Add advance date</summary>
+        <form method="post" asp-page-handler="Add" asp-route-code="@e.EmpCode" data-future style="margin-top:8px">
+            <div class="row">
+                <input type="date" name="date" value="@AppData.Iso(DateTime.Today)" required />
+                <input type="text" name="amount" placeholder="Amount (optional)" inputmode="decimal" style="width:150px" />
+            </div>
+            <div class="row" style="margin-top:8px">
+                <input class="grow" type="text" name="note" maxlength="300" placeholder="Note (optional)" />
+                <button class="btn" type="submit">Save</button>
+            </div>
+            <div class="muted">For an advance on any date, also extra advances outside the normal advance day.</div>
+        </form>
+    </details>
+
+    @if (d.Rows.Count == 0)
+    {
+        <p class="muted">No advances.</p>
+    }
+    @foreach (var r in d.Rows)
+    {
+        string key = AdvanceData.RowKey(r);
+        bool high = r.StatusColor == "#E74C3C";
+        <div class="ledger" id="@key">
+            <div class="row" style="justify-content:space-between">
+                <div class="row">
+                    <span class="dot" style="background:@Ui.Color(r.StatusColor)"></span>
+                    <b>@r.MonthYear</b>
+                    <span class="muted">@AdvanceData.StatusLabel(r)</span>
+                </div>
+                <b style="color:@(high ? "#DC2626" : "#10B981")">@r.AmountDisplay</b>
+            </div>
+            <div class="row" style="margin-top:8px">
+                @if (r.IsTaken)
+                {
+                    <form method="post" asp-page-handler="Untick" asp-route-code="@e.EmpCode" class="inline"
+                          data-confirm="Remove the 'taken' tick for @(r.MonthYear) (@(Ui.Date(r.TakenDate)))?">
+                        <input type="hidden" name="id" value="@r.TakenId" />
+                        <input type="hidden" name="key" value="@key" />
+                        <button class="btn small green" type="submit">✔ Taken</button>
+                    </form>
+                    <form method="post" asp-page-handler="Date" asp-route-code="@e.EmpCode" class="inline">
+                        <input type="hidden" name="id" value="@r.TakenId" />
+                        <input type="hidden" name="key" value="@key" />
+                        <input type="date" name="date" value="@AppData.Iso(r.TakenDate)" data-autosave required />
+                    </form>
+                }
+                else
+                {
+                    <form method="post" asp-page-handler="Tick" asp-route-code="@e.EmpCode" class="inline">
+                        <input type="hidden" name="key" value="@key" />
+                        <button class="btn small light" type="submit">☐ Tick as taken</button>
+                    </form>
+                }
+            </div>
+            @if (!string.IsNullOrWhiteSpace(r.Note))
+            {
+                <div class="muted" style="margin-top:6px">@r.Note</div>
+            }
+        </div>
+    }
+    <div style="margin-top:8px"><b>Total lifetime advance: @Ui.Money(d.Summary?.Total ?? 0)</b></div>
+    <div class="muted">@d.Info</div>
+</div>
+
+<div class="row" style="margin-bottom:12px">
+    <a class="btn green" href="/Advances/@(ec)?handler=Excel">📊 Export to Excel</a>
+    <a class="btn red" href="/Report/advances/@ec">🖨️ Print / PDF</a>
+    <a class="btn light" href="/Employee/@ec">360 profile</a>
+</div>
+
+<partial name="_TrackRecord" model="tr" />

@@ -1,0 +1,113 @@
+@page "{code}"
+@model EmployeeModel
+@{
+    var d = Model.Data;
+    var e = d.Emp;
+    string ec = Uri.EscapeDataString(e.EmpCode);
+    var phones = AppData.PhoneLinks(e.Phone);
+    ViewData["Title"] = AppData.OrDash(e.FullName);
+    var tr = new TrackRecordView { EmpCode = e.EmpCode, Data = d.Track, ReturnUrl = Model.ReturnUrl, ShowLeaveMonths = false };
+}
+
+<div class="card">
+    <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">@AppData.OrDash(e.FullName)</h2>
+        <span class="badge" style="background:@(AppData.IsLeft(e) ? "#DC2626" : "#16A34A")">@AppData.StatusText(e)</span>
+    </div>
+    <table class="t" style="margin-top:8px">
+        <tr><th>Emp Code / Card No</th><td>@e.EmpCode / @AppData.OrDash(e.CardNo)</td></tr>
+        <tr><th>Department</th><td>@d.DepartmentLine</td></tr>
+        <tr><th>Category</th><td>@AppData.OrDash(e.CategoryName)</td></tr>
+        <tr><th>Phone</th><td>@AppData.OrDash(e.Phone)</td></tr>
+        <tr><th>Aadhar</th><td>@AppData.OrDash(e.AadharNo)</td></tr>
+        <tr><th>Native village</th><td>@AppData.OrDash(e.NativeVillage)</td></tr>
+    </table>
+    @if (phones.Count > 0)
+    {
+        <div class="row" style="margin-top:8px">
+            @foreach (var p in phones)
+            {
+                <a class="btn small sky" href="tel:@p.Tel">📞 Call @p.Display</a>
+                @if (p.WhatsApp != null)
+                {
+                    <a class="btn small green" href="https://wa.me/@p.WhatsApp" target="_blank" rel="noopener">WhatsApp</a>
+                }
+            }
+        </div>
+    }
+    <details style="margin-top:10px">
+        <summary><b>✏️ Edit details</b></summary>
+        <form method="post" asp-page-handler="Edit" asp-route-code="@e.EmpCode" style="margin-top:8px">
+            <div style="margin-bottom:8px"><input style="width:100%" type="text" name="fullName" value="@e.FullName" placeholder="Full name" /></div>
+            <div style="margin-bottom:8px"><input style="width:100%" type="tel" name="phone" value="@e.Phone" placeholder="Phone (two numbers: 98xxxxxxxx/78xxxxxxxx)" /></div>
+            <div style="margin-bottom:8px"><input style="width:100%" type="text" name="aadhar" value="@e.AadharNo" placeholder="Aadhar number" inputmode="numeric" /></div>
+            <div style="margin-bottom:8px"><input style="width:100%" type="text" name="village" value="@e.NativeVillage" placeholder="Native village" /></div>
+            <button class="btn" type="submit">Save</button>
+            <span class="muted">A name from the DBF replaces this one on the next sync, like on the PC.</span>
+        </form>
+    </details>
+</div>
+
+<div class="row" style="margin-bottom:12px">
+    <a class="btn" href="/Advances/@ec">💵 Advance Ledger</a>
+    <a class="btn purple" href="/Loans/@ec">🏦 Loan Ledger</a>
+    <a class="btn red" href="/Report/profile/@ec">🖨️ 360 report / PDF</a>
+</div>
+
+<div class="card">
+    <h2>Financial summary</h2>
+    @if (d.Financials != null)
+    {
+        <div class="kpis">
+            <div class="kpi red"><div class="l">Total outstanding loan</div><div class="v">@Ui.Money(d.Financials.TotalLoan)</div></div>
+            <div class="kpi" style="background:#C2410C"><div class="l">Total advance taken</div><div class="v">@Ui.Money(d.Financials.TotalAdvance)</div></div>
+        </div>
+        <div style="margin-top:10px"><b>Loan health:</b> @d.Financials.LoanHealthText <partial name="_Dots" model="d.Financials.LoanDots" /></div>
+        <div style="margin-top:8px"><b>Advance health:</b> @d.Financials.AdvanceHealthText <partial name="_Dots" model="d.Financials.AdvanceDots" /></div>
+    }
+    @if (!string.IsNullOrWhiteSpace(d.FinancialNote))
+    {
+        <div class="flash err" style="margin-top:8px">@d.FinancialNote</div>
+    }
+    <div style="margin-top:8px"><b>Advance taken (last 6 months):</b> @d.TakenText <partial name="_Dots" model="d.TakenDots" /></div>
+    <div class="muted">@d.LastAdvance</div>
+    <div style="margin-top:8px"><b>Leave reliability:</b> @d.Track.Leave.Text <partial name="_Dots" model="d.Track.Leave.Dots" /></div>
+</div>
+
+<div class="card">
+    <partial name="_LeaveMonths" model="tr" />
+</div>
+
+<div class="card">
+    <h2>Village visit / long leave history (@d.Track.Visits.Count)</h2>
+    <div class="scroll">
+        <table class="t">
+            <tr><th>Departure</th><th>Expected</th><th>Actual return</th><th>Late</th><th>Notes</th></tr>
+            @if (d.Track.Visits.Count == 0)
+            {
+                <tr><td colspan="5" class="muted">No village visits recorded.</td></tr>
+            }
+            @foreach (var v in d.Track.Visits.OrderByDescending(x => x.DepartureDate).ThenByDescending(x => x.Id))
+            {
+                <tr>
+                    <td>@Ui.Date(v.DepartureDate)</td>
+                    <td>@Ui.Date(v.ExpectedReturn)</td>
+                    <td>
+                        @if (v.ActualReturn.HasValue)
+                        {
+                            @Ui.Date(v.ActualReturn.Value)
+                        }
+                        else
+                        {
+                            <b style="color:#DC2626">Not back yet</b>
+                        }
+                    </td>
+                    <td style="color:@(v.LateDays > 0 ? "#DC2626" : "#16A34A");font-weight:700">@v.LateDays</td>
+                    <td>@v.ReasonNotes</td>
+                </tr>
+            }
+        </table>
+    </div>
+</div>
+
+<partial name="_TrackRecord" model="tr" />

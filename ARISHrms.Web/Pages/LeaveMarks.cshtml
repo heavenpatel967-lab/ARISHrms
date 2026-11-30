@@ -1,0 +1,77 @@
+@page "{code}"
+@model LeaveMarksModel
+@{
+    var e = Model.Emp;
+    string ec = Uri.EscapeDataString(e.EmpCode);
+    ViewData["Title"] = "Leaves · " + AppData.OrDash(e.FullName);
+    int inf = Model.Days.Count(x => x.Informed), un = Model.Days.Count - inf;
+}
+
+<div class="card">
+    <b>@e.DisplayName</b>
+    <div class="muted">@Model.Source · every change is saved at once</div>
+</div>
+
+<div class="card">
+    <div class="row" style="justify-content:space-between">
+        <a class="btn light small" href="/LeaveMarks/@(ec)?month=@Model.MonthParam(Model.Month.AddMonths(-1))">‹ Prev</a>
+        <h2 style="margin:0">@Model.MonthText</h2>
+        <a class="btn light small" href="/LeaveMarks/@(ec)?month=@Model.MonthParam(Model.Month.AddMonths(1))">Next ›</a>
+    </div>
+    @if (Model.Days.Count > 0)
+    {
+        <div style="margin-top:6px;font-weight:700;color:@(un > 0 ? "#B91C1C" : "#15803D")">@inf informed / @un without informing</div>
+    }
+
+    @if (Model.Days.Count == 0)
+    {
+        <p class="muted">No leave in this month.</p>
+    }
+    @foreach (var r in Model.Days)
+    {
+        <div class="ledger" id="@("d" + r.Date.ToString("yyyyMMdd", CultureInfo.InvariantCulture))">
+            <div class="row" style="justify-content:space-between">
+                <b>@r.DateDisplay</b>
+                <span class="muted">@(r.InAttendance ? "Absent" : "Added")</span>
+            </div>
+            <div class="row" style="margin-top:8px">
+                <form method="post" asp-page-handler="Set" asp-route-code="@e.EmpCode" class="inline">
+                    <input type="hidden" name="date" value="@AppData.Iso(r.Date)" />
+                    <input type="hidden" name="informed" value="true" />
+                    <button class="btn small @(r.Informed ? "green" : "light")" type="submit">@(r.Informed ? "✔ " : "")Informed</button>
+                </form>
+                <form method="post" asp-page-handler="Set" asp-route-code="@e.EmpCode" class="inline">
+                    <input type="hidden" name="date" value="@AppData.Iso(r.Date)" />
+                    <input type="hidden" name="informed" value="false" />
+                    <button class="btn small @(!r.Informed ? "red" : "light")" type="submit">@(!r.Informed ? "✔ " : "")Without informing</button>
+                </form>
+                @if (r.CanRemove)
+                {
+                    <form method="post" asp-page-handler="Remove" asp-route-code="@e.EmpCode" class="inline" data-confirm="Remove @(r.DateDisplay)?">
+                        <input type="hidden" name="date" value="@AppData.Iso(r.Date)" />
+                        <button class="btn small light" type="submit">🗑 Remove</button>
+                    </form>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+<div class="card">
+    <h2>Add a leave date</h2>
+    <form method="post" asp-page-handler="Add" asp-route-code="@e.EmpCode" class="row">
+        <input type="date" name="date" value="@Model.AddDefault" required />
+        <select name="kind">
+            <option value="informed">Informed (permission)</option>
+            <option value="uninformed">Without informing</option>
+        </select>
+        <button class="btn" type="submit">Add</button>
+    </form>
+    <p class="muted">Unmarked absent days count as informed.</p>
+</div>
+
+<div class="row">
+    <a class="btn light" href="/Employee/@ec">‹ Back to 360 profile</a>
+    <a class="btn light" href="/Advances/@ec">Advance Ledger</a>
+    <a class="btn light" href="/Loans/@ec">Loan Ledger</a>
+</div>

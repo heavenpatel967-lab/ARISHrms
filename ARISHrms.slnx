@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="ARISHrms.csproj" />
+  <Project Path="ARISHrms.Web/ARISHrms.Web.csproj" />
 </Solution>
