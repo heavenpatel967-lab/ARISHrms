@@ -30,11 +30,11 @@
     {
         <div class="card">
             <div class="row" style="justify-content:space-between">
-                <h2 style="margin:0">⏰ Late punching (@Model.Late.Count)</h2>
-                <a class="btn small green" href="@Model.DailyUrl("ExportDaily", "late")">📊 Excel</a>
+                <h2 style="margin:0">Late punching (@Model.Late.Count)</h2>
+                <a class="btn small green" href="@Model.DailyUrl("ExportDaily", "late")">Excel</a>
             </div>
             <div class="scroll">
-                <table class="t">
+                <table class="t stack">
                     <tr><th>Card</th><th>Code</th><th>Name</th><th>Department</th><th>Punch</th></tr>
                     @foreach (var x in Model.Late)
                     {
@@ -45,11 +45,11 @@
         </div>
         <div class="card">
             <div class="row" style="justify-content:space-between">
-                <h2 style="margin:0">❌ Absent (@Model.Absent.Count)</h2>
-                <a class="btn small green" href="@Model.DailyUrl("ExportDaily", "absent")">📊 Excel</a>
+                <h2 style="margin:0">Absent (@Model.Absent.Count)</h2>
+                <a class="btn small green" href="@Model.DailyUrl("ExportDaily", "absent")">Excel</a>
             </div>
             <div class="scroll">
-                <table class="t">
+                <table class="t stack">
                     <tr><th>Card</th><th>Code</th><th>Name</th><th>Department</th></tr>
                     @foreach (var x in Model.Absent)
                     {
@@ -87,12 +87,12 @@ else
             <div class="row" style="justify-content:space-between">
                 <h2 style="margin:0">History</h2>
                 <div class="row">
-                    <a class="btn small light" href="/LeaveMarks/@Uri.EscapeDataString(Model.HistoryEmp.EmpCode)">✏️ Mark leaves</a>
-                    <a class="btn small green" href="@Model.HistoryUrl("ExportHistory")">📊 Excel</a>
+                    <a class="btn small light" href="/LeaveMarks/@Uri.EscapeDataString(Model.HistoryEmp.EmpCode)">Mark leaves</a>
+                    <a class="btn small green" href="@Model.HistoryUrl("ExportHistory")">Excel</a>
                 </div>
             </div>
             <div class="scroll">
-                <table class="t">
+                <table class="t stack">
                     <tr><th>Date</th><th>In</th><th>Out</th><th>Status</th><th>Leave type</th><th>Note</th></tr>
                     @foreach (var x in Model.History)
                     {

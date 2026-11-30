@@ -85,7 +85,7 @@
     <div class="card">
         <div class="muted">@s.Shift.Label · Rules: @s.RuleText.Replace(s.Shift.Label + "   ·   ", "") · absent days count as Informed unless marked Without informing in Leaves.</div>
         <div class="scroll" style="margin-top:8px">
-            <table class="t">
+            <table class="t stack">
                 <tr><th>Date</th><th>Status</th><th>In</th><th>L-Out</th><th>L-In</th><th>Out</th><th>Extra</th><th>Worked</th><th>Late</th><th>Early</th><th>OT</th><th>Note</th></tr>
                 @foreach (var d in s.Days)
                 {
@@ -103,8 +103,8 @@
     </div>
 
     <div class="row">
-        <a class="btn green" href="/Monthly/@(ec)?handler=Excel&amp;month=@mp">📊 Export to Excel</a>
-        <a class="btn red" href="/Report/monthly/@(ec)?month=@mp">🖨️ Print / PDF</a>
+        <a class="btn green" href="/Monthly/@(ec)?handler=Excel&amp;month=@mp">Export to Excel</a>
+        <a class="btn red" href="/Report/monthly/@(ec)?month=@mp">Print / PDF</a>
         <a class="btn light" href="/LeaveMarks/@(ec)?month=@mp">Mark leaves</a>
         <a class="btn light" href="/Attendance?all=true&amp;q=@ec">Punches</a>
     </div>
