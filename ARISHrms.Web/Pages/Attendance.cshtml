@@ -168,11 +168,12 @@
             <thead>
             <tr style="background:#F8FAFC">
                 <th style="width:36px"></th>
-                <th><a href="@Model.SortUrl("code")" style="color:inherit;white-space:nowrap">Code@Model.SortIcon("code")</a></th>
-                <th><a href="@Model.SortUrl("name")" style="color:inherit;white-space:nowrap">Name@Model.SortIcon("name")</a></th>
-                <th><a href="@Model.SortUrl("cat")" style="color:inherit;white-space:nowrap">CAT@Model.SortIcon("cat")</a></th>
-                <th><a href="@Model.SortUrl("shift")" style="color:inherit;white-space:nowrap">Shift@Model.SortIcon("shift")</a></th>
-                <th><a href="@Model.SortUrl("date")" style="color:inherit;white-space:nowrap">Date@Model.SortIcon("date")</a></th>
+                @* @(...) is needed here: in "Code@Model..." Razor sees an e-mail address and prints the code as plain text *@
+                <th><a href="@Model.SortUrl("code")" style="color:inherit;white-space:nowrap">Code@(Model.SortIcon("code"))</a></th>
+                <th><a href="@Model.SortUrl("name")" style="color:inherit;white-space:nowrap">Name@(Model.SortIcon("name"))</a></th>
+                <th><a href="@Model.SortUrl("cat")" style="color:inherit;white-space:nowrap">CAT@(Model.SortIcon("cat"))</a></th>
+                <th><a href="@Model.SortUrl("shift")" style="color:inherit;white-space:nowrap">Shift@(Model.SortIcon("shift"))</a></th>
+                <th><a href="@Model.SortUrl("date")" style="color:inherit;white-space:nowrap">Date@(Model.SortIcon("date"))</a></th>
                 <th>In</th>
                 <th>L-Out</th>
                 <th>L-In</th>
@@ -181,7 +182,7 @@
                 <th>P6</th>
                 <th>P7</th>
                 <th>P8</th>
-                <th><a href="@Model.SortUrl("exc")" style="color:inherit;white-space:nowrap">Exc.@Model.SortIcon("exc")</a></th>
+                <th><a href="@Model.SortUrl("exc")" style="color:inherit;white-space:nowrap">Exc.@(Model.SortIcon("exc"))</a></th>
             </tr>
             </thead>
             <tbody>
