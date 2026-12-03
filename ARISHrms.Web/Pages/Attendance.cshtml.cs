@@ -17,6 +17,14 @@ namespace ARISHrms.Web.Pages
         [BindProperty(SupportsGet = true)] public string Q { get; set; }
         [BindProperty(SupportsGet = true)] public int P { get; set; } = 1;
 
+        // ---- new: sort + filter ----
+        [BindProperty(SupportsGet = true)] public string Date { get; set; }   // yyyy-MM-dd
+        [BindProperty(SupportsGet = true)] public string Cat { get; set; }
+        [BindProperty(SupportsGet = true)] public string Shift { get; set; }
+        [BindProperty(SupportsGet = true)] public string Exc { get; set; }    // "1"=exceptions only, "0"=no exceptions, ""=all
+        [BindProperty(SupportsGet = true)] public string Sort { get; set; }   // "code","name","date","cat","shift","exc"
+        [BindProperty(SupportsGet = true)] public string Dir { get; set; }    // "asc" or "desc"
+
         public List<DailyAttendance> Rows { get; private set; } = new List<DailyAttendance>();
         public int Total { get; private set; }
         public int Pages { get; private set; } = 1;
@@ -25,9 +33,48 @@ namespace ARISHrms.Web.Pages
         public string ExportFolder { get; private set; }
         public string AuditToken { get; private set; }
 
+        // available filter values (for the dropdowns)
+        public List<string> AvailCats { get; private set; } = new List<string>();
+        public List<string> AvailShifts { get; private set; } = new List<string>();
+        public List<string> AvailDates { get; private set; } = new List<string>();
+
         public void OnGet(string audit)
         {
             var all = AttendanceTools.Load(All, Q);
+
+            // build dropdown options from the full set before filtering
+            AvailDates = all.Select(r => r.WorkDate.ToString("yyyy-MM-dd")).Distinct().OrderByDescending(x => x).ToList();
+            AvailCats = all.Select(r => r.Category ?? "").Where(c => c.Length > 0).Distinct().OrderBy(x => x).ToList();
+            AvailShifts = all.Select(r => r.Shift ?? "").Where(s => s.Length > 0).Distinct().OrderBy(x => x).ToList();
+
+            // apply additional filters
+            if (!string.IsNullOrWhiteSpace(Date))
+                all = all.Where(r => r.WorkDate.ToString("yyyy-MM-dd") == Date).ToList();
+            if (!string.IsNullOrWhiteSpace(Cat))
+                all = all.Where(r => string.Equals(r.Category, Cat, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (!string.IsNullOrWhiteSpace(Shift))
+                all = all.Where(r => string.Equals(r.Shift, Shift, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (Exc == "1") all = all.Where(r => r.IsException).ToList();
+            else if (Exc == "0") all = all.Where(r => !r.IsException).ToList();
+
+            // sort
+            bool desc = string.Equals(Dir, "desc", StringComparison.OrdinalIgnoreCase);
+            all = (Sort ?? "code") switch
+            {
+                "name"  => desc ? all.OrderByDescending(r => r.FullName).ThenByDescending(r => r.WorkDate).ToList()
+                                : all.OrderBy(r => r.FullName).ThenBy(r => r.WorkDate).ToList(),
+                "date"  => desc ? all.OrderByDescending(r => r.WorkDate).ThenBy(r => CodeOrder(r.EmpCode)).ToList()
+                                : all.OrderBy(r => r.WorkDate).ThenBy(r => CodeOrder(r.EmpCode)).ToList(),
+                "cat"   => desc ? all.OrderByDescending(r => r.Category).ThenBy(r => CodeOrder(r.EmpCode)).ToList()
+                                : all.OrderBy(r => r.Category).ThenBy(r => CodeOrder(r.EmpCode)).ToList(),
+                "shift" => desc ? all.OrderByDescending(r => r.Shift).ThenBy(r => CodeOrder(r.EmpCode)).ToList()
+                                : all.OrderBy(r => r.Shift).ThenBy(r => CodeOrder(r.EmpCode)).ToList(),
+                "exc"   => desc ? all.OrderByDescending(r => r.IsException ? 1 : 0).ThenBy(r => CodeOrder(r.EmpCode)).ToList()
+                                : all.OrderBy(r => r.IsException ? 1 : 0).ThenBy(r => CodeOrder(r.EmpCode)).ToList(),
+                _       => desc ? all.OrderByDescending(r => CodeOrder(r.EmpCode)).ThenByDescending(r => r.WorkDate).ToList()
+                                : all.OrderBy(r => CodeOrder(r.EmpCode)).ThenBy(r => r.WorkDate).ToList()
+            };
+
             Total = all.Count;
             Pages = Math.Max(1, (Total + PageSize - 1) / PageSize);
             P = Math.Min(Math.Max(1, P), Pages);
@@ -39,15 +86,52 @@ namespace ARISHrms.Web.Pages
             if (UploadStash.Find(audit) != null) AuditToken = audit;
         }
 
+        private static long CodeOrder(string code)
+        {
+            string d = new string((code ?? "").Where(char.IsDigit).ToArray());
+            return d.Length > 0 && d.Length < 18 && long.TryParse(d, out var n) ? n : long.MaxValue;
+        }
+
         public string ListUrl(int page, bool? all = null, string extra = null)
         {
             var parts = new List<string>();
             if (all ?? All) parts.Add("all=true");
             if (!string.IsNullOrWhiteSpace(Q)) parts.Add("q=" + Uri.EscapeDataString(Q));
+            if (!string.IsNullOrWhiteSpace(Date)) parts.Add("date=" + Uri.EscapeDataString(Date));
+            if (!string.IsNullOrWhiteSpace(Cat)) parts.Add("cat=" + Uri.EscapeDataString(Cat));
+            if (!string.IsNullOrWhiteSpace(Shift)) parts.Add("shift=" + Uri.EscapeDataString(Shift));
+            if (!string.IsNullOrWhiteSpace(Exc)) parts.Add("exc=" + Uri.EscapeDataString(Exc));
+            if (!string.IsNullOrWhiteSpace(Sort)) parts.Add("sort=" + Uri.EscapeDataString(Sort));
+            if (!string.IsNullOrWhiteSpace(Dir)) parts.Add("dir=" + Uri.EscapeDataString(Dir));
             if (page > 1) parts.Add("p=" + page);
             if (!string.IsNullOrEmpty(extra)) parts.Add(extra);
             return "/Attendance" + (parts.Count > 0 ? "?" + string.Join("&", parts) : "");
         }
+
+        /// <summary>Returns the URL for clicking a column header (toggles asc/desc for that column).</summary>
+        public string SortUrl(string col)
+        {
+            string newDir = string.Equals(Sort, col, StringComparison.OrdinalIgnoreCase) && !string.Equals(Dir, "desc", StringComparison.OrdinalIgnoreCase) ? "desc" : "asc";
+            var parts = new List<string>();
+            if (All) parts.Add("all=true");
+            if (!string.IsNullOrWhiteSpace(Q)) parts.Add("q=" + Uri.EscapeDataString(Q));
+            if (!string.IsNullOrWhiteSpace(Date)) parts.Add("date=" + Uri.EscapeDataString(Date));
+            if (!string.IsNullOrWhiteSpace(Cat)) parts.Add("cat=" + Uri.EscapeDataString(Cat));
+            if (!string.IsNullOrWhiteSpace(Shift)) parts.Add("shift=" + Uri.EscapeDataString(Shift));
+            if (!string.IsNullOrWhiteSpace(Exc)) parts.Add("exc=" + Uri.EscapeDataString(Exc));
+            parts.Add("sort=" + col);
+            parts.Add("dir=" + newDir);
+            return "/Attendance?" + string.Join("&", parts);
+        }
+
+        /// <summary>Sort indicator for a column header: ▲ / ▼ when active, nothing when not.</summary>
+        public string SortIcon(string col) =>
+            string.Equals(Sort, col, StringComparison.OrdinalIgnoreCase)
+                ? (string.Equals(Dir, "desc", StringComparison.OrdinalIgnoreCase) ? " ▼" : " ▲")
+                : "";
+
+        public bool HasActiveFilters => !string.IsNullOrWhiteSpace(Date) || !string.IsNullOrWhiteSpace(Cat) ||
+                                        !string.IsNullOrWhiteSpace(Shift) || !string.IsNullOrWhiteSpace(Exc);
 
         private IActionResult Back(string extra = null) => LocalRedirect(ListUrl(P, null, extra));
 
@@ -167,7 +251,18 @@ namespace ARISHrms.Web.Pages
 
         public IActionResult OnGetExportZip()
         {
-            var files = AttendanceTools.BuildDddFiles(AttendanceTools.Load(All, Q));
+            // load with the same filters the page is currently showing
+            var rows = AttendanceTools.Load(All, Q);
+            if (!string.IsNullOrWhiteSpace(Date))
+                rows = rows.Where(r => r.WorkDate.ToString("yyyy-MM-dd") == Date).ToList();
+            if (!string.IsNullOrWhiteSpace(Cat))
+                rows = rows.Where(r => string.Equals(r.Category, Cat, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (!string.IsNullOrWhiteSpace(Shift))
+                rows = rows.Where(r => string.Equals(r.Shift, Shift, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (Exc == "1") rows = rows.Where(r => r.IsException).ToList();
+            else if (Exc == "0") rows = rows.Where(r => !r.IsException).ToList();
+
+            var files = AttendanceTools.BuildDddFiles(rows);
             if (files.Count == 0) { TempData["Err"] = "There are no records currently displayed to export."; return Back(); }
             return File(AttendanceTools.Zip(files), "application/zip", $"Final_ddd_{DateTime.Now:ddMMyyyy_HHmm}.zip");
         }

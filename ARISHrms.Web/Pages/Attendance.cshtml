@@ -97,41 +97,107 @@
     }
 </div>
 
-<form method="get" class="card">
-    <div class="row">
-        <input class="grow" type="search" name="q" value="@Model.Q" placeholder="Search code, card no or name" />
-        <label class="chk"><input type="checkbox" name="all" value="true" checked="@(Model.All ? "checked" : null)" /> Show ALL records</label>
+<form method="get" class="card" id="filterForm">
+    @* preserve import-related state so the import buttons' ListUrl still works *@
+    @if (Model.All) { <input type="hidden" name="all" value="true" /> }
+    @if (!string.IsNullOrWhiteSpace(Model.Sort)) { <input type="hidden" name="sort" value="@Model.Sort" /> }
+    @if (!string.IsNullOrWhiteSpace(Model.Dir)) { <input type="hidden" name="dir" value="@Model.Dir" /> }
+
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+        <input class="grow" type="search" name="q" value="@Model.Q" placeholder="Search code, card no or name" autocomplete="off" style="min-width:160px" />
+        <label class="chk"><input type="checkbox" name="all" value="true" @(Model.All ? "checked" : "") /> Show ALL</label>
+    </div>
+
+    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+        <select name="date" class="grow" style="min-width:140px">
+            <option value="">All dates</option>
+            @foreach (var d in Model.AvailDates)
+            {
+                string label = DateTime.TryParseExact(d, "yyyy-MM-dd", CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var dt)
+                    ? dt.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) : d;
+                <option value="@d" selected="@(d == Model.Date ? "selected" : null)">@label</option>
+            }
+        </select>
+
+        <select name="cat" style="min-width:100px">
+            <option value="">All CAT</option>
+            @foreach (var c in Model.AvailCats)
+            {
+                <option value="@c" selected="@(c == Model.Cat ? "selected" : null)">@c</option>
+            }
+        </select>
+
+        <select name="shift" style="min-width:100px">
+            <option value="">All Shift</option>
+            @foreach (var s in Model.AvailShifts)
+            {
+                <option value="@s" selected="@(s == Model.Shift ? "selected" : null)">@s</option>
+            }
+        </select>
+
+        <select name="exc" style="min-width:120px">
+            <option value="" selected="@(string.IsNullOrEmpty(Model.Exc) ? "selected" : null)">All records</option>
+            <option value="1" selected="@(Model.Exc == "1" ? "selected" : null)">Exceptions only</option>
+            <option value="0" selected="@(Model.Exc == "0" ? "selected" : null)">No exceptions</option>
+        </select>
+
         <button class="btn" type="submit">Find</button>
-        <a class="btn light" href="/Attendance">Clear</a>
+        <a class="btn light" href="/Attendance@(Model.All ? "?all=true" : "")">Clear filters</a>
     </div>
 </form>
 
 <form method="get" action="/AttendanceEdit" class="card">
     <input type="hidden" name="returnUrl" value="@Model.ListUrl(Model.P)" />
-    <div class="row" style="justify-content:space-between">
-        <h2 style="margin:0">@(Model.All ? "All attendance records" : "⚠Exceptions (missing punches)") @(string.IsNullOrWhiteSpace(Model.Q) ? "" : "- searching: " + Model.Q)</h2>
+
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <div>
+            <h2 style="margin:0">@(Model.All ? "All attendance records" : "Exceptions (missing punches)")
+                @if (Model.HasActiveFilters) { <span class="badge" style="background:#F59E0B;margin-left:6px">Filtered</span> }
+            </h2>
+        </div>
         <span class="muted">@Model.Total record(s)</span>
     </div>
-    <div class="row" style="margin:8px 0">
+
+    <div class="row" style="margin-bottom:8px">
         <label class="chk"><input type="checkbox" onclick="document.querySelectorAll('input[name=ids]').forEach(function(c){c.checked=this.checked}.bind(this))" /> Select all on this page</label>
         <button class="btn" style="background:#F59E0B" type="submit">Edit selected</button>
     </div>
+
     <div class="scroll">
-        <table class="t stack">
-            <tr><th></th><th>Code</th><th>Name</th><th>Cat</th><th>Shift</th><th>Date</th><th>In</th><th>L-Out</th><th>L-In</th><th>Out</th><th>P5</th><th>P6</th><th>P7</th><th>P8</th><th>Exc.</th></tr>
+        <table class="t" style="font-size:13px">
+            <thead>
+            <tr style="background:#F8FAFC">
+                <th style="width:36px"></th>
+                <th><a href="@Model.SortUrl("code")" style="color:inherit;white-space:nowrap">Code@Model.SortIcon("code")</a></th>
+                <th><a href="@Model.SortUrl("name")" style="color:inherit;white-space:nowrap">Name@Model.SortIcon("name")</a></th>
+                <th><a href="@Model.SortUrl("cat")" style="color:inherit;white-space:nowrap">CAT@Model.SortIcon("cat")</a></th>
+                <th><a href="@Model.SortUrl("shift")" style="color:inherit;white-space:nowrap">Shift@Model.SortIcon("shift")</a></th>
+                <th><a href="@Model.SortUrl("date")" style="color:inherit;white-space:nowrap">Date@Model.SortIcon("date")</a></th>
+                <th>In</th>
+                <th>L-Out</th>
+                <th>L-In</th>
+                <th>Out</th>
+                <th>P5</th>
+                <th>P6</th>
+                <th>P7</th>
+                <th>P8</th>
+                <th><a href="@Model.SortUrl("exc")" style="color:inherit;white-space:nowrap">Exc.@Model.SortIcon("exc")</a></th>
+            </tr>
+            </thead>
+            <tbody>
             @if (Model.Rows.Count == 0)
             {
-                <tr><td colspan="15" class="muted">No records.</td></tr>
+                <tr><td colspan="15" class="muted" style="padding:16px;text-align:center">No records match the current filters.</td></tr>
             }
             @foreach (var r in Model.Rows)
             {
                 <tr style="@(r.IsException ? "background:#FEF2F2" : "")">
                     <td><input type="checkbox" name="ids" value="@r.Id" /></td>
-                    <td>@r.EmpCode</td>
+                    <td style="font-weight:600">@r.EmpCode</td>
                     <td style="white-space:nowrap">@r.FullName</td>
                     <td>@r.Category</td>
                     <td>@r.Shift</td>
-                    <td style="white-space:nowrap"><a href="/Monthly/@Uri.EscapeDataString(r.EmpCode ?? "")?month=@r.WorkDate.ToString("yyyy-MM", CultureInfo.InvariantCulture)">@r.WorkDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)</a></td>
+                    <td style="white-space:nowrap"><a href="/Monthly/@Uri.EscapeDataString(r.EmpCode ?? "")?month=@r.WorkDate.ToString("yyyy-MM", CultureInfo.InvariantCulture)" style="color:#2563EB">@r.WorkDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)</a></td>
                     <td>@Ui.Hm(r.PunchIn)</td>
                     <td>@Ui.Hm(r.LunchOut)</td>
                     <td>@Ui.Hm(r.LunchIn)</td>
@@ -140,9 +206,10 @@
                     <td>@Ui.Hm(r.Punch6)</td>
                     <td>@Ui.Hm(r.Punch7)</td>
                     <td>@Ui.Hm(r.Punch8)</td>
-                    <td>@(r.IsException ? "⚠" : "")</td>
+                    <td style="text-align:center;color:#DC2626">@(r.IsException ? "⚠" : "")</td>
                 </tr>
             }
+            </tbody>
         </table>
     </div>
 </form>
