@@ -22,7 +22,7 @@ namespace ARISHrms.Web.Pages
         [BindProperty(SupportsGet = true)] public string Cat { get; set; }
         [BindProperty(SupportsGet = true)] public string Shift { get; set; }
         [BindProperty(SupportsGet = true)] public string Exc { get; set; }    // "1"=exceptions only, "0"=no exceptions, ""=all
-        [BindProperty(SupportsGet = true)] public string Sort { get; set; }   // "code","name","date","cat","shift","exc"
+        [BindProperty(SupportsGet = true)] public string Sort { get; set; }   // "code","name","date","cat","shift","exc", punches: "in","lout","lin","out","p5".."p8"
         [BindProperty(SupportsGet = true)] public string Dir { get; set; }    // "asc" or "desc"
 
         public List<DailyAttendance> Rows { get; private set; } = new List<DailyAttendance>();
@@ -71,6 +71,9 @@ namespace ARISHrms.Web.Pages
                                 : all.OrderBy(r => r.Shift).ThenBy(r => CodeOrder(r.EmpCode)).ToList(),
                 "exc"   => desc ? all.OrderByDescending(r => r.IsException ? 1 : 0).ThenBy(r => CodeOrder(r.EmpCode)).ToList()
                                 : all.OrderBy(r => r.IsException ? 1 : 0).ThenBy(r => CodeOrder(r.EmpCode)).ToList(),
+                "in" or "lout" or "lin" or "out" or "p5" or "p6" or "p7" or "p8"
+                        => desc ? all.OrderByDescending(r => PunchTime(r, Sort)).ThenBy(r => CodeOrder(r.EmpCode)).ToList()
+                                : all.OrderBy(r => PunchTime(r, Sort)).ThenBy(r => CodeOrder(r.EmpCode)).ToList(),
                 _       => desc ? all.OrderByDescending(r => CodeOrder(r.EmpCode)).ThenByDescending(r => r.WorkDate).ToList()
                                 : all.OrderBy(r => CodeOrder(r.EmpCode)).ThenBy(r => r.WorkDate).ToList()
             };
@@ -84,6 +87,27 @@ namespace ARISHrms.Web.Pages
             try { FolderFiles = AttendanceTools.PunchFilesIn(ImportFolder); } catch { }
             ExportFolder = AttendanceTools.GetSetting("LastExportPath");
             if (UploadStash.Find(audit) != null) AuditToken = audit;
+        }
+
+        /// <summary>
+        /// The punch in a time column as minutes after midnight: the same HH:mm the table shows, so all dates sort together.
+        /// A blank punch counts as the smallest: first going up, last going down.
+        /// </summary>
+        private static int? PunchTime(DailyAttendance r, string col)
+        {
+            DateTime? t = col switch
+            {
+                "in" => r.PunchIn,
+                "lout" => r.LunchOut,
+                "lin" => r.LunchIn,
+                "out" => r.PunchOut,
+                "p5" => r.Punch5,
+                "p6" => r.Punch6,
+                "p7" => r.Punch7,
+                "p8" => r.Punch8,
+                _ => null
+            };
+            return t.HasValue ? t.Value.Hour * 60 + t.Value.Minute : (int?)null;
         }
 
         private static long CodeOrder(string code)
