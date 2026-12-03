@@ -128,5 +128,18 @@ app.MapRazorPages();
 Console.WriteLine("ARIS HRMS web is running. Database: " + DatabaseInitializer.DbPath);
 if (Environment.UserInteractive)
     Console.WriteLine("Keep this window open - or run install-service.cmd once, so it starts with the PC (see README-WEB.md).");
-app.Run();
+try
+{
+    app.Run();
+}
+catch (IOException ex) when (ex.InnerException is Microsoft.AspNetCore.Connections.AddressInUseException || ex.Message.Contains("address already in use", StringComparison.OrdinalIgnoreCase))
+{
+    // usually the Windows service (or another window) is already running - that copy is the one to use
+    string msg = "ARIS HRMS web is ALREADY RUNNING on this PC (probably as the Windows service, or in another window)." + Environment.NewLine +
+                 "Close this window and open http://localhost:5080 - the setup code is in SETUP-CODE.txt.";
+    Console.Error.WriteLine(msg);
+    try { File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "STARTUP-ERROR.txt"), DateTime.Now + Environment.NewLine + msg); } catch { }
+    if (Environment.UserInteractive) { Console.Error.WriteLine("Press Enter to close."); Console.ReadLine(); }
+    return 1;
+}
 return 0;
