@@ -107,6 +107,9 @@ because the desktop app has no sign-in and can't tell who made them.
 
 ## 1. Build it (in Visual Studio, on your PC)
 
+To update a PC where it is already installed, without Visual Studio, see
+[3c. Update to the newest version with one click](#3c-update-to-the-newest-version-with-one-click-nothing-to-install).
+
 Open `ARISHrms.slnx`. It now has two projects. To make the phone version, run this in a terminal in the repo folder:
 
 ```
@@ -151,7 +154,46 @@ and nobody needs to know your Windows password.
 To remove the service, run **uninstall-service.cmd** as administrator. Your files and database stay as they are.
 
 After changing `appsettings.json` or copying a new version, restart the service:
-**Win + R → `services.msc` → ARIS HRMS Web → Restart**. To update the program files, stop the service first.
+**Win + R → `services.msc` → ARIS HRMS Web → Restart**. To update the program files, stop the service first,
+or use the one-click update below.
+
+## 3c. Update to the newest version with one click (nothing to install)
+
+`update-from-github.cmd` does the whole update on the office PC by itself: it downloads the newest code from
+GitHub, builds it and installs it. No Git, Visual Studio or .NET needs to be installed.
+
+1. **The first time only, get the file.** Open
+   https://github.com/heavenpatel967-lab/ARISHrms/blob/master/ARISHrms.Web/update-from-github.cmd ,
+   click **Download raw file** (the download arrow above the code), and save it in the program folder,
+   next to `ARISHrms.Web.exe` (for example `D:\salary\ARISHrmsWeb`). Later updates bring the newest copy of this
+   file with them.
+2. **Right-click `update-from-github.cmd` → Run as administrator.** If Windows shows "Windows protected your PC",
+   click **More info → Run anyway**. This is only needed the first time.
+3. **Wait** until it says **Done**. The first run takes 5-15 minutes, because it downloads the .NET 10 SDK
+   (about 300 MB, kept for next time). Later runs take 1-3 minutes. Phones can't use the site only during
+   the last minute or two, while the files are swapped. Don't click inside the black window while it runs:
+   Windows pauses it until you press Enter.
+
+If the desktop app is open, it asks you to close it first, so the database backup is complete.
+The program folder's path must not contain `( ) & @ ^`, because Windows can't run a script as administrator from
+such a folder.
+
+What it does, in this order:
+
+- **Get the code:** downloads the code of the `master` branch. Merge a pull request on GitHub first, then run it.
+- **Build:** builds the program, the same way as `dotnet publish` in section 1.
+- **Stop and back up:** stops ARIS HRMS Web, then backs up `ArisHRMS.db` (the 10 newest backups are kept) and the
+  current program.
+- **Copy:** copies the new files. `appsettings.json` and the `keys` folder stay as they are.
+- **Start and check:** starts the service (and installs it if it isn't installed yet), then checks that the sign-in
+  page answers. If it doesn't, it puts the previous version back and starts that.
+
+Everything it downloads, builds and backs up goes into a folder next to the program folder, with `-update` added
+to the name, for example `D:\salary\ARISHrmsWeb-update`. That folder needs about 2 GB of free space. If something
+goes wrong, the details are in `update-log.txt` there. It needs internet and Windows 10 (1803 or newer) or 11.
+It does not touch the desktop app.
+
+Another branch, for testing: `update-from-github.cmd branch-name`.
 
 **Windows settings on the office PC (once):**
 - **Windows password:** give the Windows user account a password, so employees who switch the PC on can't get past the sign-in screen.
