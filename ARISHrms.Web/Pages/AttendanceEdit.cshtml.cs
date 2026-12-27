@@ -1,3 +1,4 @@
+using System.Globalization;
 using ARISHrms.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -50,8 +51,32 @@ namespace ARISHrms.Web.Pages
                 int n = AttendanceTools.BatchEdit(rows, t, keepBlank);
                 TempData["Msg"] = $"Successfully updated {n} records.";
             }
-            catch (Exception ex) { TempData["Err"] = "Could not save: " + ex.Message; }
+            catch (Exception ex) { TempData["Err"] = "Could not save: " + ex.Message; return LocalRedirect(back); }
+
+            // activity log: old → new punches of every record (a problem reading them back never undoes the saved edit)
+            try
+            {
+                var after = AttendanceTools.ByIds(rows.Select(r => r.Id)).ToDictionary(r => r.Id);
+                foreach (var r in rows.OrderBy(x => x.WorkDate).ThenBy(x => x.EmpCode))
+                    if (after.TryGetValue(r.Id, out var a)) ActivityLog.Note(HttpContext, PunchChanges(r, a));
+            }
+            catch (Exception ex) { ActivityLog.Note(HttpContext, $"{rows.Count} record(s) saved; could not read them back for this log: {ex.Message}"); }
+            var codes = rows.Select(r => r.EmpCode).Distinct().ToList();
+            if (codes.Count == 1) ActivityLog.About(HttpContext, codes[0]);
             return LocalRedirect(back);
+        }
+
+        private static string PunchChanges(DailyAttendance before, DailyAttendance after)
+        {
+            string[] labels = { "In", "L-Out", "L-In", "Out", "P5", "P6", "P7", "P8" };
+            DateTime?[] b = { before.PunchIn, before.LunchOut, before.LunchIn, before.PunchOut, before.Punch5, before.Punch6, before.Punch7, before.Punch8 };
+            DateTime?[] a = { after.PunchIn, after.LunchOut, after.LunchIn, after.PunchOut, after.Punch5, after.Punch6, after.Punch7, after.Punch8 };
+            static string Show(DateTime? x) => x.HasValue ? Ui.Hm(x) : "-";
+            var parts = new List<string>();
+            for (int i = 0; i < 8; i++)
+                if (b[i] != a[i]) parts.Add($"{labels[i]} {Show(b[i])} → {Show(a[i])}");
+            string head = $"{before.EmpCode} {before.FullName} · {before.WorkDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)}: ";
+            return head + (parts.Count == 0 ? "no time changed" : string.Join(", ", parts)) + (before.IsException ? " (was an exception)" : "");
         }
     }
 }

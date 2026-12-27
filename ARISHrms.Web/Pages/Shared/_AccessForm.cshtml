@@ -1,0 +1,27 @@
+@model AccessFormView
+@* tick boxes for one user's access (Web users screen); the page's script ticks a screen when one of its changes is ticked *@
+<div class="access" data-access>
+    <label class="chk"><input type="checkbox" name="admin" value="true" checked="@(Model.Admin ? "checked" : null)" data-admin />
+        <span><b>Admin</b> <span class="muted">- everything, also Web users, Data &amp; Imports and the Activity log</span></span></label>
+    <div class="access-list">
+        @foreach (var g in Access.Groups)
+        {
+            <div class="access-group">
+                @if (g.Screen != null)
+                {
+                    <label class="chk"><input type="checkbox" name="access" value="@g.Screen" checked="@(Model.Keys.Contains(g.Screen) ? "checked" : null)" data-screen="@g.Screen" />
+                        <span><b>@g.Label</b> <span class="muted">- see and download</span></span></label>
+                }
+                else
+                {
+                    <div class="access-head">@g.Label</div>
+                }
+                @foreach (var o in g.Edits)
+                {
+                    <label class="chk sub"><input type="checkbox" name="access" value="@o.Key" checked="@(Model.Keys.Contains(o.Key) ? "checked" : null)" data-needs="@g.Screen" />
+                        @o.Label</label>
+                }
+            </div>
+        }
+    </div>
+</div>

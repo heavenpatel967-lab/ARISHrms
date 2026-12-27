@@ -176,6 +176,7 @@ namespace ARISHrms.Web.Pages
                 }
                 if (paths.Count == 0) { TempData["Err"] = "Please choose one or more .ddd / .ren files."; return Back(); }
 
+                ActivityLog.Note(HttpContext, "Files: " + string.Join(", ", files.Select(f => f.FileName)));
                 AttendanceTools.ImportPunchFiles(paths);
                 TempData["Msg"] = $"Punches imported and processed successfully! ({paths.Count} file(s))";
             }
@@ -192,6 +193,7 @@ namespace ARISHrms.Web.Pages
             var paths = (names ?? new List<string>()).Where(available.ContainsKey).Select(n => available[n]).Distinct().ToList();
             if (paths.Count == 0) { TempData["Err"] = "Please tick one or more files."; return Back(); }
 
+            ActivityLog.Note(HttpContext, $"Folder: {folder}\nFiles: " + string.Join(", ", paths.Select(Path.GetFileName)));
             try
             {
                 AttendanceTools.ImportPunchFiles(paths);
@@ -206,6 +208,7 @@ namespace ARISHrms.Web.Pages
             if (!Ui.IsAdmin(User)) { TempData["Err"] = "Only an admin can change the folder."; return Back(); }
             folder = (folder ?? "").Trim().Trim('"');
             if (folder.Length == 0 || !Directory.Exists(folder)) { TempData["Err"] = "That folder does not exist on the office PC."; return Back(); }
+            ActivityLog.Note(HttpContext, $"Import folder: {AttendanceTools.GetSetting("LastImportPath") ?? "(not set)"} → {folder}");
             AttendanceTools.SetSetting("LastImportPath", folder);
             TempData["Msg"] = "Import folder saved.";
             return Back();
@@ -220,6 +223,7 @@ namespace ARISHrms.Web.Pages
             {
                 if (file == null || !Path.GetExtension(file.FileName ?? "").Equals(".dbf", StringComparison.OrdinalIgnoreCase))
                 { TempData["Err"] = "Please choose the employee master .dbf file."; return Back(); }
+                ActivityLog.Note(HttpContext, "File: " + file.FileName);
                 token = UploadStash.Save(file, out string path);
                 int count = PunchParserService.ParseEmployeesFromDbf(path);
                 if (count == 0) TempData["Err"] = "No employee records were found in this file.";
@@ -238,6 +242,10 @@ namespace ARISHrms.Web.Pages
             {
                 var r = AttendanceTools.AutoCorrect();
                 if (r.Fixed == 0) { TempData["Msg"] = "No missing punches or exceptions needed correction."; return Back(); }
+
+                // activity log: the old punches of every record it changed (the same lines as the audit CSV)
+                ActivityLog.Note(HttpContext, $"{r.Fixed} record(s) changed. Old punches before Auto-Fill:");
+                ActivityLog.Note(HttpContext, string.Join("\n", r.AuditLines));
 
                 string extra = null;
                 if (r.AuditLines.Count > 1)
@@ -264,6 +272,11 @@ namespace ARISHrms.Web.Pages
             if (!Ui.IsAdmin(User)) { TempData["Err"] = "Only an admin can clear the punches."; return Back(); }
             try
             {
+                ActivityLog.Note(HttpContext, ActivityLog.Safe(() =>
+                {
+                    var (daily, raw) = AttendanceTools.CountPunches();
+                    return $"Deleted {daily} daily record(s) and {raw} raw punch(es)";
+                }));
                 AttendanceTools.ClearPunches();
                 TempData["Msg"] = "All old attendance data cleared!";
             }

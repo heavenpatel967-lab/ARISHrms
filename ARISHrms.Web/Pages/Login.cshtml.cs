@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -30,7 +29,7 @@ namespace ARISHrms.Web.Pages
             if (LoginThrottle.IsLocked(userKey, ipKey))
             {
                 Error = "Too many wrong attempts. Try again in 15 minutes.";
-                return Page();
+                return Page();      // not logged again: the lock-out was logged when it started
             }
 
             var user = WebUserStore.Verify(userName, password);
@@ -38,26 +37,24 @@ namespace ARISHrms.Web.Pages
             {
                 LoginThrottle.Fail(userKey, ipKey);
                 Error = "Wrong user name or password.";
+                // activity log: only real user names are written (never other typed text), and a lock-out once
+                var known = WebUserStore.FindByName(userName);
+                if (LoginThrottle.IsLocked(userKey, ipKey))
+                    ActivityLog.SignIn(HttpContext, known, "Sign-in locked for 15 minutes", ActivityLog.Refused,
+                        "Too many wrong attempts for this user name or from this address");
+                else if (known != null)
+                    ActivityLog.SignIn(HttpContext, known, "Wrong password", ActivityLog.Refused);
                 return Page();
             }
 
             LoginThrottle.Success(userKey);
             await SignIn(HttpContext, user);
+            ActivityLog.SignIn(HttpContext, user, "Signed in", ActivityLog.Done);
             return LocalRedirect(ReturnUrl);
         }
 
-        public static Task SignIn(Microsoft.AspNetCore.Http.HttpContext http, WebUser user)
-        {
-            var claims = new List<Claim>
-            {
-                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                new Claim(ClaimTypes.Name, user.UserName),
-                new Claim(WebUserStore.StampClaim, user.Stamp),
-                new Claim(WebUserStore.AdminClaim, user.Admin ? "1" : "0")
-            };
-            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-            return http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity),
+        public static Task SignIn(Microsoft.AspNetCore.Http.HttpContext http, WebUser user) =>
+            http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, WebUserStore.Principal(user),
                 new AuthenticationProperties { IsPersistent = true });
-        }
     }
 }

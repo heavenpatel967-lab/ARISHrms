@@ -2,6 +2,8 @@
 @model EmployeesModel
 @{
     ViewData["Title"] = Model.Heading;
+    // used only as the employee picker of another screen: names and codes to pick from, no phone numbers
+    bool people = Model.SeesDirectory;
 }
 <form method="get" class="card">
     @if (!string.IsNullOrEmpty(Model.Go))
@@ -9,7 +11,7 @@
         <input type="hidden" name="go" value="@Model.Go" />
     }
     <div class="row">
-        <input class="grow" type="search" name="q" value="@Model.Q" placeholder="Card no, code, name or phone" autocomplete="off" />
+        <input class="grow" type="search" name="q" value="@Model.Q" placeholder="@(people ? "Card no, code, name or phone" : "Card no, code or name")" autocomplete="off" />
         <button class="btn" type="submit">Search</button>
     </div>
     <details style="margin-top:8px" open="@(string.IsNullOrEmpty(Model.Dept) && string.IsNullOrEmpty(Model.Desig) && string.IsNullOrEmpty(Model.Cat) && string.IsNullOrEmpty(Model.Status) ? null : "open")">
@@ -51,7 +53,10 @@
 
 <div class="row" style="justify-content:space-between;margin-bottom:8px">
     <b>@Model.Total employee(s)</b>
-    <a class="btn small green" href="@Model.ListUrl(1, true)">Export to Excel</a>
+    @if (people)
+    {
+        <a class="btn small green" href="@Model.ListUrl(1, true)">Export to Excel</a>
+    }
 </div>
 
 <div class="card" style="padding:4px 12px">
@@ -63,7 +68,7 @@
         @foreach (var e in Model.Shown)
         {
             bool left = AppData.IsLeft(e);
-            var phones = AppData.PhoneLinks(e.Phone);
+            var phones = people ? AppData.PhoneLinks(e.Phone) : new List<PhoneLink>();
             <li>
                 <div class="person">
                     <a href="@Model.LinkFor(e)" class="person" style="flex:1;min-width:0">
@@ -77,7 +82,7 @@
                             <div class="muted">
                                 @AppData.OrDash(e.CategoryName)
                                 @if (!string.IsNullOrWhiteSpace(e.CardNo)) { <text>· card @e.CardNo</text> }
-                                @if (left && !string.IsNullOrWhiteSpace(e.LeavingDisplay)) { <text>· left @e.LeavingDisplay</text> }
+                                @if (people && left && !string.IsNullOrWhiteSpace(e.LeavingDisplay)) { <text>· left @e.LeavingDisplay</text> }
                             </div>
                         </div>
                     </a>
@@ -103,7 +108,7 @@
                         }
                     </div>
                 }
-                else if (!string.IsNullOrWhiteSpace(e.Phone))
+                else if (people && !string.IsNullOrWhiteSpace(e.Phone))
                 {
                     <div class="muted" style="margin:6px 0 0 56px">@e.Phone</div>
                 }

@@ -206,6 +206,7 @@ namespace ARISHrms.Web.Pages
                 TempData["Err"] = "That file does not exist on the office PC (it must be the MONDATA .dbf file).";
             else
             {
+                ActivityLog.Note(HttpContext, $"MONDATA path: {ActivityLog.Safe(() => DbfSource.GetMonDataPath() ?? "(not found)")} → {path}");
                 DbfSource.SaveMonDataPath(path);
                 TempData["Msg"] = "MONDATA path saved.";
             }

@@ -3,6 +3,7 @@
 @{
     ViewData["Title"] = "Late / Absent / History";
     bool daily = Model.Tab != "history";
+    bool people = Access.Can(User, "employees");     // names open the 360 profile only for users who may see it
 }
 
 <div class="row" style="margin-bottom:10px">
@@ -38,7 +39,7 @@
                     <tr><th>Card</th><th>Code</th><th>Name</th><th>Department</th><th>Punch</th></tr>
                     @foreach (var x in Model.Late)
                     {
-                        <tr><td>@x.CardNumber</td><td>@x.EmployeeCode</td><td><a href="/Employee/@Uri.EscapeDataString(x.EmployeeCode)">@x.EmployeeName</a></td><td>@x.Department</td><td style="color:#D97706;font-weight:700">@x.PunchTimeStr</td></tr>
+                        <tr><td>@x.CardNumber</td><td>@x.EmployeeCode</td><td><a href="@(people ? "/Employee/" + Uri.EscapeDataString(x.EmployeeCode) : null)">@x.EmployeeName</a></td><td>@x.Department</td><td style="color:#D97706;font-weight:700">@x.PunchTimeStr</td></tr>
                     }
                 </table>
             </div>
@@ -53,7 +54,7 @@
                     <tr><th>Card</th><th>Code</th><th>Name</th><th>Department</th></tr>
                     @foreach (var x in Model.Absent)
                     {
-                        <tr><td>@x.CardNumber</td><td>@x.EmployeeCode</td><td><a href="/Employee/@Uri.EscapeDataString(x.EmployeeCode)">@x.EmployeeName</a></td><td>@x.Department</td></tr>
+                        <tr><td>@x.CardNumber</td><td>@x.EmployeeCode</td><td><a href="@(people ? "/Employee/" + Uri.EscapeDataString(x.EmployeeCode) : null)">@x.EmployeeName</a></td><td>@x.Department</td></tr>
                     }
                 </table>
             </div>
@@ -87,7 +88,10 @@ else
             <div class="row" style="justify-content:space-between">
                 <h2 style="margin:0">History</h2>
                 <div class="row">
-                    <a class="btn small light" href="/LeaveMarks/@Uri.EscapeDataString(Model.HistoryEmp.EmpCode)">Mark leaves</a>
+                    @if (Access.Can(User, "leaves"))
+                    {
+                        <a class="btn small light" href="/LeaveMarks/@Uri.EscapeDataString(Model.HistoryEmp.EmpCode)">@(Access.Can(User, "leavemarks.edit") ? "Mark leaves" : "Leaves")</a>
+                    }
                     <a class="btn small green" href="@Model.HistoryUrl("ExportHistory")">Excel</a>
                 </div>
             </div>

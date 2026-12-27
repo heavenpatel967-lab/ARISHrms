@@ -82,8 +82,11 @@ namespace ARISHrms.Web.Pages
             {
                 string n = string.IsNullOrWhiteSpace(notes) ? "Village visit" : notes.Trim();
                 if (n.Length > 500) n = n.Substring(0, 500);
+                ActivityLog.Note(HttpContext, $"Departure {Ui.Date(dep.Value)}, expected return {Ui.Date(exp.Value)}" +
+                                              (act.HasValue ? $", actual return {Ui.Date(act.Value)}" : "") + $", notes: {n}");
                 int id = LeaveService.RecordVillageVisit(e.EmpCode, VillageVisitTypeId(), dep.Value, exp.Value, n, "System");
                 if (act.HasValue) LeaveService.UpdateActualReturn(id, act.Value);
+                ActivityLog.Record(HttpContext, "visit", id);
                 TempData["Msg"] = "Leave record saved successfully.";
             }
             catch (Exception ex) { TempData["Err"] = "Error recording leave: " + ex.Message; }
@@ -98,11 +101,16 @@ namespace ARISHrms.Web.Pages
             if (e == null || act == null) { TempData["Err"] = "Please choose the return date."; return Back(code); }
             try
             {
-                if (VillageVisitStore.ForEmployee(e.EmpCode).Any(v => v.Id == id))
+                var v = VillageVisitStore.ForEmployee(e.EmpCode).FirstOrDefault(x => x.Id == id);
+                if (v != null)
                 {
                     LeaveService.UpdateActualReturn(id, act.Value);
                     TempData["Msg"] = "Return date saved.";
+                    ActivityLog.Record(HttpContext, "visit", id);
+                    ActivityLog.Note(HttpContext, $"Visit {Ui.Date(v.DepartureDate)} → {Ui.Date(v.ExpectedReturn)}: actual return " +
+                                                  $"{(v.ActualReturn.HasValue ? Ui.Date(v.ActualReturn.Value) : "not entered")} → {Ui.Date(act.Value)}");
                 }
+                else ActivityLog.Unchanged(HttpContext, "That visit was already deleted");
             }
             catch (Exception ex) { TempData["Err"] = "Could not save: " + ex.Message; }
             return Back(e.EmpCode);
@@ -114,13 +122,18 @@ namespace ARISHrms.Web.Pages
             if (e == null) return Back(null);
             try
             {
-                if (VillageVisitStore.ForEmployee(e.EmpCode).Any(v => v.Id == id))
+                var v = VillageVisitStore.ForEmployee(e.EmpCode).FirstOrDefault(x => x.Id == id);
+                if (v != null)
                 {
                     using var c = new SqliteConnection(DatabaseInitializer.ConnectionString);
                     c.Open();
                     c.Execute("DELETE FROM VillageVisits WHERE Id = @Id", new { Id = id });
                     TempData["Msg"] = "Village visit deleted.";
+                    ActivityLog.Record(HttpContext, "visit", id);
+                    ActivityLog.Note(HttpContext, $"Deleted visit {Ui.Date(v.DepartureDate)} → {Ui.Date(v.ExpectedReturn)}, actual return " +
+                                                  $"{(v.ActualReturn.HasValue ? Ui.Date(v.ActualReturn.Value) : "not entered")}, late days {v.LateDays}, notes: {v.ReasonNotes}");
                 }
+                else ActivityLog.Unchanged(HttpContext, "That visit was already deleted");
             }
             catch (Exception ex) { TempData["Err"] = "Error deleting village visit: " + ex.Message; }
             return Back(e.EmpCode);

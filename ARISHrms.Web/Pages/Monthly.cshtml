@@ -40,27 +40,35 @@
         <a class="btn light small" href="@Model.MonthUrl(Model.Month.AddMonths(1))">Next ›</a>
     </div>
     <div class="row" style="margin-top:10px">
-        <form method="post" asp-page-handler="WeekOff" asp-route-code="@e.EmpCode" class="row">
-            <input type="hidden" name="month" value="@mp" />
-            <b>Week off</b>
-            <select name="weekOff" data-autosave>
-                @foreach (var d in MonthlyModel.WeekOffChoices)
-                {
-                    <option value="@d" selected="@(d == Model.WeekOffName ? "selected" : null)">@d</option>
-                }
-            </select>
-            <span class="muted">(@Model.WeekOffSource)</span>
-        </form>
-        <form method="post" asp-page-handler="Rounding" asp-route-code="@e.EmpCode" class="row">
-            <input type="hidden" name="month" value="@mp" />
-            <b>OT rounding</b>
-            <select name="rounding" data-autosave>
-                @for (int i = 0; i < MonthlyModel.RoundingChoices.Length; i++)
-                {
-                    <option value="@i" selected="@((int)Model.Rounding == i ? "selected" : null)">@MonthlyModel.RoundingChoices[i]</option>
-                }
-            </select>
-        </form>
+        @if (Access.Can(User, "monthly.settings"))
+        {
+            <form method="post" asp-page-handler="WeekOff" asp-route-code="@e.EmpCode" class="row">
+                <input type="hidden" name="month" value="@mp" />
+                <b>Week off</b>
+                <select name="weekOff" data-autosave>
+                    @foreach (var d in MonthlyModel.WeekOffChoices)
+                    {
+                        <option value="@d" selected="@(d == Model.WeekOffName ? "selected" : null)">@d</option>
+                    }
+                </select>
+                <span class="muted">(@Model.WeekOffSource)</span>
+            </form>
+            <form method="post" asp-page-handler="Rounding" asp-route-code="@e.EmpCode" class="row">
+                <input type="hidden" name="month" value="@mp" />
+                <b>OT rounding</b>
+                <select name="rounding" data-autosave>
+                    @for (int i = 0; i < MonthlyModel.RoundingChoices.Length; i++)
+                    {
+                        <option value="@i" selected="@((int)Model.Rounding == i ? "selected" : null)">@MonthlyModel.RoundingChoices[i]</option>
+                    }
+                </select>
+            </form>
+        }
+        else
+        {
+            <span><b>Week off:</b> @Model.WeekOffName <span class="muted">(@Model.WeekOffSource)</span></span>
+            <span><b>OT rounding:</b> @(MonthlyModel.RoundingChoices[(int)Model.Rounding])</span>
+        }
     </div>
 </div>
 
@@ -105,7 +113,13 @@
     <div class="row">
         <a class="btn green" href="/Monthly/@(ec)?handler=Excel&amp;month=@mp">Export to Excel</a>
         <a class="btn red" href="/Report/monthly/@(ec)?month=@mp">Print / PDF</a>
-        <a class="btn light" href="/LeaveMarks/@(ec)?month=@mp">Mark leaves</a>
-        <a class="btn light" href="/Attendance?all=true&amp;q=@ec">Punches</a>
+        @if (Access.Can(User, "leaves"))
+        {
+            <a class="btn light" href="/LeaveMarks/@(ec)?month=@mp">@(Access.Can(User, "leavemarks.edit") ? "Mark leaves" : "Leaves")</a>
+        }
+        @if (Access.Can(User, "attendance"))
+        {
+            <a class="btn light" href="/Attendance?all=true&amp;q=@ec">Punches</a>
+        }
     </div>
 }

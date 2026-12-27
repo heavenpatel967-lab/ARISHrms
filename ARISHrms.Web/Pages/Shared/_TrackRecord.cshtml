@@ -3,6 +3,10 @@
     var d = Model.Data;
     // come back to this block after adding / deleting a remark
     string back = (Model.ReturnUrl ?? "/").Contains('#') ? Model.ReturnUrl : (Model.ReturnUrl ?? "/") + "#track";
+    bool canAdd = Access.Can(User, "remarks.add");
+    bool canDelete = Access.Can(User, "remarks.delete");
+    // admins see who added each remark and when (from the activity log)
+    var authors = Ui.IsAdmin(User) ? ActivityLog.RemarkAuthors(d.Remarks.Select(r => r.Id)) : null;
 }
 <div class="card ledger" id="track">
     <div class="row" style="justify-content:space-between">
@@ -39,27 +43,46 @@
             <div class="grow">
                 <b style="color:@Ui.Color(r.Color)">@r.KindLabel</b> <span class="muted">@r.DateDisplay</span>
                 <div>@r.Text</div>
+                @if (authors != null)
+                {
+                    <div class="by">
+                        @if (authors.TryGetValue(r.Id, out var a))
+                        {
+                            <text>Added by <b>@a.UserName</b> · @a.AtDisplay</text>
+                        }
+                        else if (r.CreatedAt.Year > 2000)
+                        {
+                            <text>Added @r.CreatedAt.ToString("dd-MMM-yyyy HH:mm", CultureInfo.InvariantCulture) · user not recorded (on the PC, or before the activity log)</text>
+                        }
+                    </div>
+                }
             </div>
-            <form method="post" asp-page="/Remarks" asp-page-handler="Delete" class="inline" data-confirm="Delete this remark?">
-                <input type="hidden" name="code" value="@Model.EmpCode" />
-                <input type="hidden" name="id" value="@r.Id" />
-                <input type="hidden" name="returnUrl" value="@back" />
-                <button type="submit" class="btn small light" title="Delete"></button>
-            </form>
+            @if (canDelete)
+            {
+                <form method="post" asp-page="/Remarks" asp-page-handler="Delete" class="inline" data-confirm="Delete this remark?">
+                    <input type="hidden" name="code" value="@Model.EmpCode" />
+                    <input type="hidden" name="id" value="@r.Id" />
+                    <input type="hidden" name="returnUrl" value="@back" />
+                    <button type="submit" class="btn small light" title="Delete"></button>
+                </form>
+            }
         </div>
     }
 
-    <form method="post" asp-page="/Remarks" asp-page-handler="Add" style="margin-top:10px">
-        <input type="hidden" name="code" value="@Model.EmpCode" />
-        <input type="hidden" name="returnUrl" value="@back" />
-        <div class="row">
-            <input type="date" name="date" value="@AppData.Iso(DateTime.Today)" required />
-            <label class="chk"><input type="radio" name="kind" value="GOOD" checked /> <b style="color:#16A34A">GOOD</b></label>
-            <label class="chk"><input type="radio" name="kind" value="BAD" /> <b style="color:#DC2626">BAD</b></label>
-        </div>
-        <div class="row" style="margin-top:8px">
-            <input class="grow" type="text" name="text" maxlength="500" placeholder="Write a remark" required />
-            <button type="submit" class="btn">➕ Add remark</button>
-        </div>
-    </form>
+    @if (canAdd)
+    {
+        <form method="post" asp-page="/Remarks" asp-page-handler="Add" style="margin-top:10px">
+            <input type="hidden" name="code" value="@Model.EmpCode" />
+            <input type="hidden" name="returnUrl" value="@back" />
+            <div class="row">
+                <input type="date" name="date" value="@AppData.Iso(DateTime.Today)" required />
+                <label class="chk"><input type="radio" name="kind" value="GOOD" checked /> <b style="color:#16A34A">GOOD</b></label>
+                <label class="chk"><input type="radio" name="kind" value="BAD" /> <b style="color:#DC2626">BAD</b></label>
+            </div>
+            <div class="row" style="margin-top:8px">
+                <input class="grow" type="text" name="text" maxlength="500" placeholder="Write a remark" required />
+                <button type="submit" class="btn">➕ Add remark</button>
+            </div>
+        </form>
+    }
 </div>

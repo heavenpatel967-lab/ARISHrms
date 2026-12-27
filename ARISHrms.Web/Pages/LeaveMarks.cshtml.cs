@@ -70,6 +70,9 @@ namespace ARISHrms.Web.Pages
             var e = AppData.FindEmployee(code);
             var d = AppData.ParseDate(date);
             if (e == null || d == null) { TempData["Err"] = "Employee or date not found."; return LocalRedirect("/Employees"); }
+            string before = MarkText(e, d.Value), after = informed ? "Informed" : "Without informing";
+            if (before == after) ActivityLog.Unchanged(HttpContext, $"{Ui.Date(d.Value)} was already marked {after}");
+            else ActivityLog.Note(HttpContext, $"{Ui.Date(d.Value)}: {before} → {after}");
             try { AbsenceStore.Set(e.EmpCode, d.Value, informed, ""); }
             catch (Exception ex) { TempData["Err"] = "Could not save: " + ex.Message; }
             return Back(e, d.Value);
@@ -80,6 +83,7 @@ namespace ARISHrms.Web.Pages
             var e = AppData.FindEmployee(code);
             var d = AppData.ParseDate(date);
             if (e == null || d == null) { TempData["Err"] = "Employee or date not found."; return LocalRedirect("/Employees"); }
+            ActivityLog.Note(HttpContext, $"Removed {Ui.Date(d.Value)} (was {MarkText(e, d.Value)})");
             try { AbsenceStore.Delete(e.EmpCode, d.Value); TempData["Msg"] = $"{Ui.Date(d.Value)} removed."; }
             catch (Exception ex) { TempData["Err"] = "Could not remove: " + ex.Message; }
             return Back(e, d.Value);
@@ -91,9 +95,21 @@ namespace ARISHrms.Web.Pages
             var d = AppData.ParseDate(date);
             if (e == null) { TempData["Err"] = "Employee not found."; return LocalRedirect("/Employees"); }
             if (d == null) { TempData["Err"] = "Please choose a date."; return LocalRedirect("/LeaveMarks/" + Uri.EscapeDataString(e.EmpCode)); }
+            ActivityLog.Note(HttpContext, $"{Ui.Date(d.Value)} added as {(kind != "uninformed" ? "Informed" : "Without informing")} (was {MarkText(e, d.Value)})");
             try { AbsenceStore.Set(e.EmpCode, d.Value, kind != "uninformed", ""); TempData["Msg"] = $"{Ui.Date(d.Value)} added."; }
             catch (Exception ex) { TempData["Err"] = "Could not save: " + ex.Message; }
             return Back(e, d.Value);      // jump to the month of the added date
+        }
+
+        /// <summary>The saved mark of that day, for the activity log.</summary>
+        private static string MarkText(Employee e, DateTime d)
+        {
+            try
+            {
+                var m = AbsenceStore.ForEmployee(e.EmpCode).Where(x => x.AbsenceDate.Date == d.Date).OrderBy(x => x.Id).LastOrDefault();
+                return m == null ? "not marked (counts as informed)" : m.Informed ? "Informed" : "Without informing";
+            }
+            catch { return "?"; }
         }
 
         private IActionResult Back(Employee e, DateTime d) =>

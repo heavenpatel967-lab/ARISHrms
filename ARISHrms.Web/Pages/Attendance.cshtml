@@ -3,84 +3,104 @@
 @{
     ViewData["Title"] = "Attendance & Punches";
     bool admin = Ui.IsAdmin(User);
+    bool canImport = Access.Can(User, "attendance.import");
+    bool canDbf = Access.Can(User, "attendance.dbf");
+    bool canAutoFill = Access.Can(User, "attendance.autofill");
+    bool canEdit = Access.Can(User, "attendance.edit");
+    bool seesMonthly = Access.Can(User, "monthly");
 }
 
-<div class="card">
-    <h2>1. Import punches (.ddd / .ren)</h2>
-    <form method="post" asp-page-handler="ImportUpload" asp-route-all="@(Model.All ? "true" : null)" asp-route-q="@Model.Q" enctype="multipart/form-data" class="row">
-        <input class="grow" type="file" name="files" accept=".ddd,.ren" multiple required />
-        <button class="btn" type="submit">Import</button>
-    </form>
-
-    @if (!string.IsNullOrWhiteSpace(Model.ImportFolder))
-    {
-        <details style="margin-top:10px">
-            <summary><b>Or pick files from the office PC</b> <span class="muted">(@Model.ImportFolder)</span></summary>
-            @if (Model.FolderFiles.Count == 0)
-            {
-                <p class="muted">No .ddd / .ren files in that folder.</p>
-            }
-            else
-            {
-                <form method="post" asp-page-handler="ImportFolder" style="margin-top:8px">
-                    <div style="max-height:260px;overflow:auto;border:1px solid #E2E8F0;border-radius:8px;padding:6px">
-                        @foreach (var f in Model.FolderFiles)
-                        {
-                            <label class="chk" style="padding:4px 0"><input type="checkbox" name="names" value="@f.Name" />
-                                @f.Name <span class="muted">@f.LastWriteTime.ToString("dd-MMM-yyyy HH:mm", CultureInfo.InvariantCulture)</span></label>
-                        }
-                    </div>
-                    <button class="btn" type="submit" style="margin-top:8px">Import ticked files</button>
-                </form>
-            }
-        </details>
-    }
-    @if (admin)
-    {
-        <details style="margin-top:8px">
-            <summary class="muted">Change the import folder on the office PC</summary>
-            <form method="post" asp-page-handler="ImportFolderPath" class="row" style="margin-top:6px">
-                <input class="grow" type="text" name="folder" value="@Model.ImportFolder" placeholder="e.g. D:\Attendance" />
-                <button class="btn small grey" type="submit">Save</button>
-            </form>
-        </details>
-    }
-    <p class="muted">Importing the same file twice adds its punches twice, same as on the PC.</p>
-</div>
-
-<div class="card">
-    <h2>2. Import employee master (.dbf)</h2>
-    <form method="post" asp-page-handler="ImportDbf" enctype="multipart/form-data" class="row">
-        <input class="grow" type="file" name="file" accept=".dbf" required />
-        <button class="btn green" type="submit">Import</button>
-    </form>
-</div>
-
-<div class="card">
-    <h2>Tools</h2>
-    <div class="row">
-        <form method="post" asp-page-handler="AutoCorrect" class="inline"
-              data-confirm="This will auto-fill missing gaps, round early 'Machine Rush' departures, and process special permission skipped lunches. Proceed?">
-            <button class="btn purple" type="submit">Auto-Fill OUTs</button>
+@if (canImport)
+{
+    <div class="card">
+        <h2>1. Import punches (.ddd / .ren)</h2>
+        <form method="post" asp-page-handler="ImportUpload" asp-route-all="@(Model.All ? "true" : null)" asp-route-q="@Model.Q" enctype="multipart/form-data" class="row">
+            <input class="grow" type="file" name="files" accept=".ddd,.ren" multiple required />
+            <button class="btn" type="submit">Import</button>
         </form>
-        <a class="btn" style="background:#0E7490" href="/Monthly">Monthly Summary</a>
+
+        @if (!string.IsNullOrWhiteSpace(Model.ImportFolder))
+        {
+            <details style="margin-top:10px">
+                <summary><b>Or pick files from the office PC</b> <span class="muted">(@Model.ImportFolder)</span></summary>
+                @if (Model.FolderFiles.Count == 0)
+                {
+                    <p class="muted">No .ddd / .ren files in that folder.</p>
+                }
+                else
+                {
+                    <form method="post" asp-page-handler="ImportFolder" style="margin-top:8px">
+                        <div style="max-height:260px;overflow:auto;border:1px solid #E2E8F0;border-radius:8px;padding:6px">
+                            @foreach (var f in Model.FolderFiles)
+                            {
+                                <label class="chk" style="padding:4px 0"><input type="checkbox" name="names" value="@f.Name" />
+                                    @f.Name <span class="muted">@f.LastWriteTime.ToString("dd-MMM-yyyy HH:mm", CultureInfo.InvariantCulture)</span></label>
+                            }
+                        </div>
+                        <button class="btn" type="submit" style="margin-top:8px">Import ticked files</button>
+                    </form>
+                }
+            </details>
+        }
         @if (admin)
         {
-            <a class="btn grey" href="/AttendanceSettings">Settings</a>
-            <form method="post" asp-page-handler="Clear" class="inline"
-                  data-confirm="Are you sure you want to delete all attendance punches? (Your Employee Master Data will be kept).">
-                <button class="btn red" type="submit">Clear Punches</button>
-            </form>
+            <details style="margin-top:8px">
+                <summary class="muted">Change the import folder on the office PC</summary>
+                <form method="post" asp-page-handler="ImportFolderPath" class="row" style="margin-top:6px">
+                    <input class="grow" type="text" name="folder" value="@Model.ImportFolder" placeholder="e.g. D:\Attendance" />
+                    <button class="btn small grey" type="submit">Save</button>
+                </form>
+            </details>
+        }
+        <p class="muted">Importing the same file twice adds its punches twice, same as on the PC.</p>
+    </div>
+}
+
+@if (canDbf)
+{
+    <div class="card">
+        <h2>2. Import employee master (.dbf)</h2>
+        <form method="post" asp-page-handler="ImportDbf" enctype="multipart/form-data" class="row">
+            <input class="grow" type="file" name="file" accept=".dbf" required />
+            <button class="btn green" type="submit">Import</button>
+        </form>
+    </div>
+}
+
+@if (canAutoFill || seesMonthly || admin || Model.AuditToken != null)
+{
+    <div class="card">
+        <h2>Tools</h2>
+        <div class="row">
+            @if (canAutoFill)
+            {
+                <form method="post" asp-page-handler="AutoCorrect" class="inline"
+                      data-confirm="This will auto-fill missing gaps, round early 'Machine Rush' departures, and process special permission skipped lunches. Proceed?">
+                    <button class="btn purple" type="submit">Auto-Fill OUTs</button>
+                </form>
+            }
+            @if (seesMonthly)
+            {
+                <a class="btn" style="background:#0E7490" href="/Monthly">Monthly Summary</a>
+            }
+            @if (admin)
+            {
+                <a class="btn grey" href="/AttendanceSettings">Settings</a>
+                <form method="post" asp-page-handler="Clear" class="inline"
+                      data-confirm="Are you sure you want to delete all attendance punches? (Your Employee Master Data will be kept).">
+                    <button class="btn red" type="submit">Clear Punches</button>
+                </form>
+            }
+        </div>
+        @if (Model.AuditToken != null)
+        {
+            <div class="flash ok" style="margin-top:10px">
+                Backup of the old (erased) punches:
+                <a href="/Attendance?handler=Audit&amp;token=@Model.AuditToken">⬇ Download audit CSV</a>
+            </div>
         }
     </div>
-    @if (Model.AuditToken != null)
-    {
-        <div class="flash ok" style="margin-top:10px">
-            Backup of the old (erased) punches:
-            <a href="/Attendance?handler=Audit&amp;token=@Model.AuditToken">⬇ Download audit CSV</a>
-        </div>
-    }
-</div>
+}
 
 <div class="card">
     <h2>Export final .ddd</h2>
@@ -158,16 +178,22 @@
         <span class="muted">@Model.Total record(s)</span>
     </div>
 
-    <div class="row" style="margin-bottom:8px">
-        <label class="chk"><input type="checkbox" onclick="document.querySelectorAll('input[name=ids]').forEach(function(c){c.checked=this.checked}.bind(this))" /> Select all on this page</label>
-        <button class="btn" style="background:#F59E0B" type="submit">Edit selected</button>
-    </div>
+    @if (canEdit)
+    {
+        <div class="row" style="margin-bottom:8px">
+            <label class="chk"><input type="checkbox" onclick="document.querySelectorAll('input[name=ids]').forEach(function(c){c.checked=this.checked}.bind(this))" /> Select all on this page</label>
+            <button class="btn" style="background:#F59E0B" type="submit">Edit selected</button>
+        </div>
+    }
 
     <div class="scroll">
         <table class="t" style="font-size:13px">
             <thead>
             <tr style="background:#F8FAFC">
-                <th style="width:36px"></th>
+                @if (canEdit)
+                {
+                    <th style="width:36px"></th>
+                }
                 @* @(...) is needed here: in "Code@Model..." Razor sees an e-mail address and prints the code as plain text *@
                 <th><a href="@Model.SortUrl("code")" style="color:inherit;white-space:nowrap">Code@(Model.SortIcon("code"))</a></th>
                 <th><a href="@Model.SortUrl("name")" style="color:inherit;white-space:nowrap">Name@(Model.SortIcon("name"))</a></th>
@@ -188,17 +214,27 @@
             <tbody>
             @if (Model.Rows.Count == 0)
             {
-                <tr><td colspan="15" class="muted" style="padding:16px;text-align:center">No records match the current filters.</td></tr>
+                <tr><td colspan="@(canEdit ? 15 : 14)" class="muted" style="padding:16px;text-align:center">No records match the current filters.</td></tr>
             }
             @foreach (var r in Model.Rows)
             {
                 <tr style="@(r.IsException ? "background:#FEF2F2" : "")">
-                    <td><input type="checkbox" name="ids" value="@r.Id" /></td>
+                    @if (canEdit)
+                    {
+                        <td><input type="checkbox" name="ids" value="@r.Id" /></td>
+                    }
                     <td style="font-weight:600">@r.EmpCode</td>
                     <td style="white-space:nowrap">@r.FullName</td>
                     <td>@r.Category</td>
                     <td>@r.Shift</td>
-                    <td style="white-space:nowrap"><a href="/Monthly/@Uri.EscapeDataString(r.EmpCode ?? "")?month=@r.WorkDate.ToString("yyyy-MM", CultureInfo.InvariantCulture)" style="color:#2563EB">@r.WorkDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)</a></td>
+                    @if (seesMonthly)
+                    {
+                        <td style="white-space:nowrap"><a href="/Monthly/@Uri.EscapeDataString(r.EmpCode ?? "")?month=@r.WorkDate.ToString("yyyy-MM", CultureInfo.InvariantCulture)" style="color:#2563EB">@r.WorkDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)</a></td>
+                    }
+                    else
+                    {
+                        <td style="white-space:nowrap">@r.WorkDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)</td>
+                    }
                     <td>@Ui.Hm(r.PunchIn)</td>
                     <td>@Ui.Hm(r.LunchOut)</td>
                     <td>@Ui.Hm(r.LunchIn)</td>

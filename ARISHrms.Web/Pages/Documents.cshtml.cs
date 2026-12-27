@@ -44,7 +44,10 @@ namespace ARISHrms.Web.Pages
                 string cat = Categories.Contains(category) ? category : "Other";
                 string docName = string.IsNullOrWhiteSpace(name) ? Path.GetFileNameWithoutExtension(path) : name.Trim();
                 if (docName.Length > 120) docName = docName.Substring(0, 120);
-                int id = DocumentService.UploadDocument(e.EmpCode, cat, docName, path, AppData.ParseDate(expiry));
+                var exp = AppData.ParseDate(expiry);
+                ActivityLog.Note(HttpContext, $"{cat}: {docName} (file {file.FileName}, {Size(file.Length)})" + (exp.HasValue ? $", expires {Ui.Date(exp.Value)}" : ""));
+                int id = DocumentService.UploadDocument(e.EmpCode, cat, docName, path, exp);
+                ActivityLog.Record(HttpContext, "document", id);
                 TempData["Msg"] = $"Document uploaded successfully (ID: {id}).";
             }
             catch (Exception ex) { TempData["Err"] = "Error saving document: " + ex.Message; }
@@ -62,6 +65,8 @@ namespace ARISHrms.Web.Pages
                 return Back(code);
             }
 
+            ActivityLog.Note(HttpContext, $"{doc.DocCategory}: {doc.DocName}");
+            ActivityLog.Record(HttpContext, "document", doc.Id);
             string ext = Path.GetExtension(doc.FilePath);
             string name = UploadStash.SafeName((doc.DocName ?? "document") + ext);
             if (!new FileExtensionContentTypeProvider().TryGetContentType(name, out string type)) type = "application/octet-stream";
@@ -75,7 +80,13 @@ namespace ARISHrms.Web.Pages
             if (e == null) return LocalRedirect("/Documents");
             try
             {
-                if (DocumentService.GetEmployeeDocuments(e.EmpCode).Any(d => d.Id == id) && DocumentService.DeleteDocument(id))
+                var doc = DocumentService.GetEmployeeDocuments(e.EmpCode).FirstOrDefault(d => d.Id == id);
+                if (doc != null)
+                {
+                    ActivityLog.Note(HttpContext, $"{doc.DocCategory}: {doc.DocName} (uploaded {Ui.Date(doc.UploadDate)}, {Size(doc.FileSize)})");
+                    ActivityLog.Record(HttpContext, "document", id);
+                }
+                if (doc != null && DocumentService.DeleteDocument(id))
                     TempData["Msg"] = "Document deleted successfully.";
                 else TempData["Err"] = "Document not found.";
             }

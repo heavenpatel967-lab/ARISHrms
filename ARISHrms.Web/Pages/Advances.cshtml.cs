@@ -45,6 +45,7 @@ namespace ARISHrms.Web.Pages
                     AdvanceTakenStore.Add(e.EmpCode, date, row.MonthKey, null, "");
                     TempData["Msg"] = $"{row.MonthYear} ticked as taken on {Ui.Date(date)} - change the date if needed.";
                 }
+                else ActivityLog.Unchanged(HttpContext, row == null ? "That month is not in the ledger any more" : $"{row.MonthYear} was already ticked");
             }
             catch (Exception ex) { TempData["Err"] = "Could not save: " + ex.Message; }
             return Back(e, key);
@@ -56,7 +57,14 @@ namespace ARISHrms.Web.Pages
             if (e == null) return Missing();
             try
             {
-                if (Owns(e, id)) { AdvanceTakenStore.Delete(id); TempData["Msg"] = "Tick removed."; }
+                var t = Tick(e, id);
+                if (t != null)
+                {
+                    AdvanceTakenStore.Delete(id);
+                    TempData["Msg"] = "Tick removed.";
+                    ActivityLog.Note(HttpContext, $"Removed the 'taken' tick for {t.MonthDisplay} (taken on {t.DateDisplay}, {t.AmountDisplay})");
+                }
+                else ActivityLog.Unchanged(HttpContext, "The tick was already removed");
             }
             catch (Exception ex) { TempData["Err"] = "Could not save: " + ex.Message; }
             return Back(e, key);
@@ -70,7 +78,14 @@ namespace ARISHrms.Web.Pages
             if (d == null) { TempData["Err"] = "Please pick a date."; return Back(e, key); }
             try
             {
-                if (Owns(e, id)) { AdvanceTakenStore.UpdateDate(id, d.Value); TempData["Msg"] = $"Date saved: {Ui.Date(d.Value)}"; }
+                var t = Tick(e, id);
+                if (t != null)
+                {
+                    AdvanceTakenStore.UpdateDate(id, d.Value);
+                    TempData["Msg"] = $"Date saved: {Ui.Date(d.Value)}";
+                    ActivityLog.Note(HttpContext, $"{t.MonthDisplay}: taken on {t.DateDisplay} → {Ui.Date(d.Value)}");
+                }
+                else ActivityLog.Unchanged(HttpContext, "The tick was already removed");
             }
             catch (Exception ex) { TempData["Err"] = "Could not save the date: " + ex.Message; }
             return Back(e, key);
@@ -98,6 +113,8 @@ namespace ARISHrms.Web.Pages
 
             string n = (note ?? "").Trim();
             if (n.Length > 300) n = n.Substring(0, 300);
+            ActivityLog.Note(HttpContext, $"Taken on {Ui.Date(d.Value)}, amount {(amt.HasValue ? Ui.Money(amt.Value) : "(monsum amount)")}" +
+                                          (n.Length > 0 ? ", note: " + n : ""));
             try
             {
                 int id = AdvanceTakenStore.Add(e.EmpCode, d.Value, AdvanceTakenStore.MonthKeyOf(d.Value), amt, n);
@@ -120,13 +137,20 @@ namespace ARISHrms.Web.Pages
             if (!AppData.TryParseAmount(limit, out var l) || l < 0) TempData["Err"] = "The limit must be a number (0 or more).";
             else
             {
-                try { AdvanceLimitStore.Set(e.EmpCode, l); TempData["Msg"] = $"Monthly limit set to {Ui.Money(l)}."; }
+                try
+                {
+                    string old = ActivityLog.Safe(() => Ui.Money(AdvanceLimitStore.Get(e.EmpCode)));
+                    AdvanceLimitStore.Set(e.EmpCode, l);
+                    TempData["Msg"] = $"Monthly limit set to {Ui.Money(l)}.";
+                    ActivityLog.Note(HttpContext, $"Monthly limit: {old} → {Ui.Money(l)}");
+                }
                 catch (Exception ex) { TempData["Err"] = "Could not save the limit: " + ex.Message; }
             }
             return Back(e, null);
         }
 
-        private static bool Owns(Employee e, int id) => AdvanceTakenStore.ForEmployee(e.EmpCode).Any(t => t.Id == id);
+        /// <summary>The tick, only when it belongs to this employee.</summary>
+        private static AdvanceTakenEntry Tick(Employee e, int id) => AdvanceTakenStore.ForEmployee(e.EmpCode).FirstOrDefault(t => t.Id == id);
 
         private IActionResult Missing()
         {
