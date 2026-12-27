@@ -7,6 +7,9 @@
     var phones = AppData.PhoneLinks(e.Phone);
     ViewData["Title"] = AppData.OrDash(e.FullName);
     var tr = new TrackRecordView { EmpCode = e.EmpCode, Data = d.Track, ReturnUrl = Model.ReturnUrl, ShowLeaveMonths = false };
+    // loan and advance figures only for users who may open those ledgers
+    bool seesAdvances = Access.Can(User, "advances");
+    bool seesLoans = Access.Can(User, "loans");
 }
 
 <div class="card">
@@ -39,45 +42,82 @@
             }
         </div>
     }
-    <details style="margin-top:10px">
-        <summary><b>Edit details</b></summary>
-        <form method="post" asp-page-handler="Edit" asp-route-code="@e.EmpCode" style="margin-top:8px">
-            <div style="margin-bottom:8px"><input style="width:100%" type="text" name="fullName" value="@e.FullName" placeholder="Full name" /></div>
-            <div style="margin-bottom:8px"><input style="width:100%" type="tel" name="phone" value="@e.Phone" placeholder="Phone (two numbers: 98xxxxxxxx/78xxxxxxxx)" /></div>
-            <div style="margin-bottom:8px"><input style="width:100%" type="text" name="aadhar" value="@e.AadharNo" placeholder="Aadhar number" inputmode="numeric" /></div>
-            <div style="margin-bottom:8px"><input style="width:100%" type="text" name="village" value="@e.NativeVillage" placeholder="Native village" /></div>
-            <button class="btn" type="submit">Save</button>
-            <span class="muted">A name from the DBF replaces this one on the next sync, like on the PC.</span>
-        </form>
-    </details>
+    @if (Access.Can(User, "employees.edit"))
+    {
+        <details style="margin-top:10px">
+            <summary><b>Edit details</b></summary>
+            <form method="post" asp-page-handler="Edit" asp-route-code="@e.EmpCode" style="margin-top:8px">
+                <div style="margin-bottom:8px"><input style="width:100%" type="text" name="fullName" value="@e.FullName" placeholder="Full name" /></div>
+                <div style="margin-bottom:8px"><input style="width:100%" type="tel" name="phone" value="@e.Phone" placeholder="Phone (two numbers: 98xxxxxxxx/78xxxxxxxx)" /></div>
+                <div style="margin-bottom:8px"><input style="width:100%" type="text" name="aadhar" value="@e.AadharNo" placeholder="Aadhar number" inputmode="numeric" /></div>
+                <div style="margin-bottom:8px"><input style="width:100%" type="text" name="village" value="@e.NativeVillage" placeholder="Native village" /></div>
+                <button class="btn" type="submit">Save</button>
+                <span class="muted">A name from the DBF replaces this one on the next sync, like on the PC.</span>
+            </form>
+        </details>
+    }
 </div>
 
 <div class="tiles" style="margin-bottom:14px">
-    <a class="tile" href="/Advances/@ec"><div class="ti" style="background:#059669">@Icons.Get("wallet", 24)</div>Advances</a>
-    <a class="tile" href="/Loans/@ec"><div class="ti" style="background:#7C3AED">@Icons.Get("bank", 24)</div>Loans</a>
-    <a class="tile" href="/Monthly/@ec"><div class="ti" style="background:#0E7490">@Icons.Get("calendar", 24)</div>Attendance</a>
-    <a class="tile" href="/Leaves/@ec"><div class="ti" style="background:#65A30D">@Icons.Get("map", 24)</div>Village visits</a>
-    <a class="tile" href="/Documents/@ec"><div class="ti" style="background:#DB2777">@Icons.Get("file", 24)</div>Documents</a>
-    <a class="tile" href="/Report/profile/@ec"><div class="ti" style="background:#DC2626">@Icons.Get("upload", 24)</div>360 report / PDF</a>
+    @if (seesAdvances)
+    {
+        <a class="tile" href="/Advances/@ec"><div class="ti" style="background:#059669">@Icons.Get("wallet", 24)</div>Advances</a>
+    }
+    @if (seesLoans)
+    {
+        <a class="tile" href="/Loans/@ec"><div class="ti" style="background:#7C3AED">@Icons.Get("bank", 24)</div>Loans</a>
+    }
+    @if (Access.Can(User, "monthly"))
+    {
+        <a class="tile" href="/Monthly/@ec"><div class="ti" style="background:#0E7490">@Icons.Get("calendar", 24)</div>Attendance</a>
+    }
+    @if (Access.Can(User, "leaves"))
+    {
+        <a class="tile" href="/Leaves/@ec"><div class="ti" style="background:#65A30D">@Icons.Get("map", 24)</div>Village visits</a>
+    }
+    @if (Access.Can(User, "documents"))
+    {
+        <a class="tile" href="/Documents/@ec"><div class="ti" style="background:#DB2777">@Icons.Get("file", 24)</div>Documents</a>
+    }
+    @* the 360 report shows loan and advance figures *@
+    @if (seesAdvances && seesLoans)
+    {
+        <a class="tile" href="/Report/profile/@ec"><div class="ti" style="background:#DC2626">@Icons.Get("upload", 24)</div>360 report / PDF</a>
+    }
 </div>
 
 <div class="card">
-    <h2>Financial summary</h2>
-    @if (d.Financials != null)
+    <h2>@(seesAdvances || seesLoans ? "Financial summary" : "Leave reliability")</h2>
+    @if (d.Financials != null && (seesAdvances || seesLoans))
     {
         <div class="kpis">
-            <div class="kpi red"><div class="l">Total outstanding loan</div><div class="v">@Ui.Money(d.Financials.TotalLoan)</div></div>
-            <div class="kpi" style="background:#C2410C"><div class="l">Total advance taken</div><div class="v">@Ui.Money(d.Financials.TotalAdvance)</div></div>
+            @if (seesLoans)
+            {
+                <div class="kpi red"><div class="l">Total outstanding loan</div><div class="v">@Ui.Money(d.Financials.TotalLoan)</div></div>
+            }
+            @if (seesAdvances)
+            {
+                <div class="kpi" style="background:#C2410C"><div class="l">Total advance taken</div><div class="v">@Ui.Money(d.Financials.TotalAdvance)</div></div>
+            }
         </div>
-        <div style="margin-top:10px"><b>Loan health:</b> @d.Financials.LoanHealthText <partial name="_Dots" model="d.Financials.LoanDots" /></div>
-        <div style="margin-top:8px"><b>Advance health:</b> @d.Financials.AdvanceHealthText <partial name="_Dots" model="d.Financials.AdvanceDots" /></div>
+        @if (seesLoans)
+        {
+            <div style="margin-top:10px"><b>Loan health:</b> @d.Financials.LoanHealthText <partial name="_Dots" model="d.Financials.LoanDots" /></div>
+        }
+        @if (seesAdvances)
+        {
+            <div style="margin-top:8px"><b>Advance health:</b> @d.Financials.AdvanceHealthText <partial name="_Dots" model="d.Financials.AdvanceDots" /></div>
+        }
     }
-    @if (!string.IsNullOrWhiteSpace(d.FinancialNote))
+    @if (!string.IsNullOrWhiteSpace(d.FinancialNote) && (seesAdvances || seesLoans))
     {
         <div class="flash err" style="margin-top:8px">@d.FinancialNote</div>
     }
-    <div style="margin-top:8px"><b>Advance taken (last 6 months):</b> @d.TakenText <partial name="_Dots" model="d.TakenDots" /></div>
-    <div class="muted">@d.LastAdvance</div>
+    @if (seesAdvances)
+    {
+        <div style="margin-top:8px"><b>Advance taken (last 6 months):</b> @d.TakenText <partial name="_Dots" model="d.TakenDots" /></div>
+        <div class="muted">@d.LastAdvance</div>
+    }
     <div style="margin-top:8px"><b>Leave reliability:</b> @d.Track.Leave.Text <partial name="_Dots" model="d.Track.Leave.Dots" /></div>
 </div>
 

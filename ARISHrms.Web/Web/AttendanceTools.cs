@@ -101,6 +101,13 @@ namespace ARISHrms.Web
             c.Execute("DELETE FROM RawPunches; DELETE FROM DailyAttendance;");
         }
 
+        /// <summary>How many rows Clear Punches would delete (for the activity log).</summary>
+        public static (int daily, int raw) CountPunches()
+        {
+            using var c = Open();
+            return (c.ExecuteScalar<int>("SELECT COUNT(*) FROM DailyAttendance"), c.ExecuteScalar<int>("SELECT COUNT(*) FROM RawPunches"));
+        }
+
         // ---------------- batch edit ----------------
 
         /// <summary>"HH:mm" on the work date; before 06:00 counts as the next day (night shift). Null when blank or unreadable.</summary>

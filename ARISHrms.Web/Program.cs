@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -48,7 +49,8 @@ if (OperatingSystem.IsWindows()) keys.ProtectKeysWithDpapi(protectToLocalMachine
 
 DatabaseInitializer.UseDatabaseFile(dbPath);
 DatabaseInitializer.Initialize();          // same safe CREATE IF NOT EXISTS / add-column-if-missing as the desktop app
-WebUserStore.EnsureTable();                // the only new table: web logins
+WebUserStore.EnsureTable();                // web logins and what each user may see and change
+ActivityLog.EnsureTable();                 // who did what and when (menu → Activity log, admins only)
 SetupCode.CreateIfNoUsers();
 
 // ---- sign-in ----
@@ -66,15 +68,38 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         o.Cookie.SameSite = SameSiteMode.Lax;
         o.Events = new CookieAuthenticationEvents
         {
+            // a signed-in user opened an admin screen: back to Home with a message (not the sign-in page), and it is logged
+            OnRedirectToAccessDenied = ctx =>
+            {
+                string page = AccessRules.NameOf(ctx.Request.Path);
+                var e = ActivityLog.For(ctx.HttpContext, page, "Opened " + page);
+                e.Outcome = ActivityLog.Refused;
+                e.Message = "Admins only";
+                ActivityLog.Write(e);
+                var temp = ctx.HttpContext.RequestServices.GetRequiredService<ITempDataDictionaryFactory>().GetTempData(ctx.HttpContext);
+                temp["Err"] = "Only an admin can open that.";
+                temp.Save();
+                ctx.Response.Redirect("/");
+                return Task.CompletedTask;
+            },
             // a deleted user, or a changed password, ends every old sign-in at once
             OnValidatePrincipal = async ctx =>
             {
                 string id = ctx.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                 string stamp = ctx.Principal?.FindFirst(WebUserStore.StampClaim)?.Value;
-                if (!int.TryParse(id, out int uid) || !WebUserStore.IsValid(uid, stamp))
+                var user = int.TryParse(id, out int uid) ? WebUserStore.ForCookie(uid, stamp) : null;
+                if (user == null)
                 {
                     ctx.RejectPrincipal();
                     await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                    return;
+                }
+                // an admin changed this user's access: it counts from the next tap, without signing in again
+                if (ctx.Principal.FindFirst(WebUserStore.AdminClaim)?.Value != (user.Admin ? "1" : "0") ||
+                    (ctx.Principal.FindFirst(Access.Claim)?.Value ?? "") != (user.Access ?? ""))
+                {
+                    ctx.ReplacePrincipal(WebUserStore.Principal(user));
+                    ctx.ShouldRenew = true;
                 }
             }
         };
@@ -92,6 +117,9 @@ builder.Services.AddRazorPages(o =>
     o.Conventions.AuthorizePage("/Users", "Admin");
     o.Conventions.AuthorizePage("/Data", "Admin");
     o.Conventions.AuthorizePage("/AttendanceSettings", "Admin");
+    o.Conventions.AuthorizePage("/Activity", "Admin");
+    // what each user may open and change, and the activity log (Web/AccessFilter.cs)
+    o.Conventions.ConfigureFilter(new AccessFilter());
 });
 
 // Cloudflare Tunnel (cloudflared on this PC) forwards https requests to http://localhost

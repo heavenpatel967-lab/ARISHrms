@@ -7,14 +7,17 @@ Anything you change on the phone is in the desktop app straight away, and the ot
 It reuses the desktop app's own code (`SERVICES`, `MODELS`, `DATA`), so every total, colour and verdict is
 calculated exactly the same way.
 
-The only change it makes to the database is one new table, `WebUsers`, for the phone logins.
-The desktop app ignores that table.
+The only changes it makes to the database are two new tables: `WebUsers` for the phone logins and what each user
+may do, and `WebActivity` for the activity log. The desktop app ignores both.
 
 ## What's in it
 
 Every screen of the desktop app.
 
 - **Sign-in:** users with passwords. An admin can add and remove users, and everyone can change their own password.
+- **Access per user:** an admin chooses, for each user, which screens they see and which changes they may make
+  (see [Who can see and change what](#who-can-see-and-change-what)).
+- **Activity log (admins):** who changed what and when, with the old and the new value.
 - **Employee Master:**
   - Search and filters: department, designation, category, active / left.
   - Tap to call, plus a WhatsApp button.
@@ -63,6 +66,44 @@ Every screen of the desktop app.
 
 Uploaded documents are stored in the same `Employees\Documents` folder as the desktop app (next to `ArisHRMS.db`),
 so both apps see the same files.
+
+## Who can see and change what
+
+Open **☰ → Web users**, then **Access** under a user's name.
+
+- **Screens:** tick a screen and it shows in that user's menu. They can open it, search and filter, and download its
+  Excel, Print / PDF and .zip files.
+- **Changes:** under each screen, tick only the changes that user may make, for example *Add remarks* without
+  *Delete remarks*. The buttons for everything else are not shown to them. The program also refuses those changes
+  if someone tries anyway, and the attempt goes into the activity log.
+- **The 360 report / PDF** shows loan and advance figures, so it needs Employee Master plus both ledgers. On the 360
+  profile, the loan and advance boxes only show for users who can open those ledgers.
+- **Picking an employee:** someone who has, say, the Loan Ledger but not Employee Master still gets the employee list
+  to pick from, with names and codes but no phone numbers.
+- **Admins** can do everything, including Web users, Data & Imports, the Activity log, Attendance Settings,
+  Clear Punches and the folder settings on the PC.
+- A change to someone's access counts from their next tap. They don't have to sign in again.
+- You can't change your own access, and the last admin can't lose admin, so nobody locks themselves out.
+- Users who existed before this update keep exactly what they could do before (every screen and every change),
+  until you change it.
+
+## Activity log
+
+**☰ → Activity log** (admins only) lists, newest first:
+
+- every change: who, when, the screen, the employee, and what changed (old value → new value);
+  Aadhar numbers show only their last 4 digits;
+- every refused attempt (someone tried something they don't have access to);
+- every download (Excel, Print / PDF, .zip, documents);
+- every sign-in and sign-out, wrong passwords for real user names, and lock-outs (5 wrong tries lock for 15 minutes).
+  A typed name that is not a user is not stored, in case it was a password typed into the wrong box.
+  Because the site is on the internet, at most 100 failed sign-ins an hour are written.
+
+Filter by date, user, screen or type, search for an employee or any text, and export the list to Excel.
+On remarks, admins also see who added each remark and when.
+
+The log is one new table, `WebActivity`, in `ArisHRMS.db`. Changes made in the desktop app are not in it,
+because the desktop app has no sign-in and can't tell who made them.
 
 ## 1. Build it (in Visual Studio, on your PC)
 

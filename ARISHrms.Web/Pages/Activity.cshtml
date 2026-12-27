@@ -1,0 +1,102 @@
+@page
+@model ActivityModel
+@{
+    ViewData["Title"] = "Activity log";
+}
+<form method="get" class="card">
+    <div class="row">
+        <label>From<br /><input type="date" name="from" value="@Model.From" /></label>
+        <label>To<br /><input type="date" name="to" value="@Model.To" /></label>
+        <select name="who" class="grow">
+            <option value="">All users</option>
+            @foreach (var u in Model.UserNames)
+            {
+                <option value="@u" selected="@(u == Model.Who ? "selected" : null)">@u</option>
+            }
+        </select>
+        <select name="screen" class="grow">
+            <option value="">All screens</option>
+            @foreach (var s in Model.ScreenNames)
+            {
+                <option value="@s" selected="@(s == Model.Screen ? "selected" : null)">@s</option>
+            }
+        </select>
+        <select name="show" class="grow">
+            @foreach (var c in ActivityModel.ShowChoices)
+            {
+                <option value="@c.value" selected="@(c.value == (Model.Show ?? "") ? "selected" : null)">@c.label</option>
+            }
+        </select>
+    </div>
+    <div class="row" style="margin-top:8px">
+        <input class="grow" type="search" name="q" value="@Model.Q" placeholder="Search: employee code, name or any text" autocomplete="off" />
+        <button class="btn" type="submit">Find</button>
+        <a class="btn light" href="/Activity">Clear</a>
+    </div>
+</form>
+
+<div class="row" style="justify-content:space-between;margin-bottom:8px">
+    <b>@(Model.Total == 1 ? "1 entry" : Model.Total + " entries")</b>
+    <a class="btn small green" href="@Model.ListUrl(1, "Excel")">Export to Excel</a>
+</div>
+
+<div class="card" style="padding:4px 14px">
+    @if (Model.Rows.Count == 0)
+    {
+        <p class="muted">Nothing found.</p>
+    }
+    @foreach (var e in Model.Rows)
+    {
+        <div class="act">
+            <div class="row" style="justify-content:space-between;gap:6px">
+                <b>@e.Action</b>
+                <span class="badge" style="background:@ActivityModel.OutcomeColor(e.Outcome)">@e.Outcome</span>
+            </div>
+            <div class="muted">
+                @e.AtDisplay · <b style="color:#0F172A">@e.UserName</b> · @e.Screen
+                @if (!string.IsNullOrWhiteSpace(e.EmpCode))
+                {
+                    <text>· </text><a href="/Employee/@Uri.EscapeDataString(e.EmpCode)">@e.EmpCode @e.EmpName</a>
+                }
+                @if (!string.IsNullOrWhiteSpace(e.Ip))
+                {
+                    <text>· @e.Ip</text>
+                }
+            </div>
+            @if (!string.IsNullOrWhiteSpace(e.Message))
+            {
+                <div style="margin-top:4px">@e.Message</div>
+            }
+            @if (!string.IsNullOrWhiteSpace(e.Details))
+            {
+                if (ActivityModel.Long(e.Details))
+                {
+                    <details style="margin-top:4px"><summary class="muted">Details (@(e.Details.Count(c => c == '\n') + 1) lines)</summary><pre>@e.Details</pre></details>
+                }
+                else
+                {
+                    <pre>@e.Details</pre>
+                }
+            }
+        </div>
+    }
+</div>
+
+@if (Model.Pages > 1)
+{
+    <div class="row" style="justify-content:center">
+        @if (Model.P > 1)
+        {
+            <a class="btn light" href="@Model.ListUrl(Model.P - 1)">‹ Newer</a>
+        }
+        <span class="muted">Page @Model.P of @Model.Pages</span>
+        @if (Model.P < Model.Pages)
+        {
+            <a class="btn light" href="@Model.ListUrl(Model.P + 1)">Older ›</a>
+        }
+    </div>
+}
+
+<p class="muted" style="text-align:center">
+    Changes made in the desktop app on the office PC are not in this list: it has no sign-in, so it can't tell who made them.
+</p>

@@ -27,6 +27,14 @@ namespace ARISHrms.Web.Pages
             if (e == null) { TempData["Err"] = "Employee not found."; return LocalRedirect("/Employees"); }
 
             static string Clean(string s, int max) { s = (s ?? "").Trim(); return s.Length > max ? s.Substring(0, max) : s; }
+            string newName = Clean(fullName, 120), newPhone = Clean(phone, 100), newAadhar = Clean(aadhar, 30), newVillage = Clean(village, 120);
+
+            // activity log: old → new for every field that changes (the Aadhar number only with its last 4 digits)
+            var changes = ActivityLog.Changes(("Name", e.FullName, newName), ("Phone", e.Phone, newPhone));
+            if ((e.AadharNo ?? "").Trim() != newAadhar) changes.Add($"Aadhar: {MaskAadhar(e.AadharNo)} → {MaskAadhar(newAadhar)}");
+            changes.AddRange(ActivityLog.Changes(("Village", e.NativeVillage, newVillage)));
+            if (changes.Count == 0) ActivityLog.Unchanged(HttpContext, "Nothing changed");
+            else ActivityLog.Note(HttpContext, string.Join("\n", changes));
 
             try
             {
@@ -37,10 +45,10 @@ namespace ARISHrms.Web.Pages
                             WHERE EmpCode = @code",
                     new
                     {
-                        name = Clean(fullName, 120),
-                        phone = Clean(phone, 100),
-                        aadhar = Clean(aadhar, 30),
-                        village = Clean(village, 120),
+                        name = newName,
+                        phone = newPhone,
+                        aadhar = newAadhar,
+                        village = newVillage,
                         code = e.EmpCode
                     });
                 TempData["Msg"] = "Details saved.";
@@ -50,6 +58,13 @@ namespace ARISHrms.Web.Pages
                 TempData["Err"] = "Could not save: " + ex.Message;
             }
             return LocalRedirect("/Employee/" + Uri.EscapeDataString(e.EmpCode));
+        }
+
+        private static string MaskAadhar(string s)
+        {
+            s = (s ?? "").Trim();
+            if (s.Length == 0) return "(empty)";
+            return s.Length <= 4 ? s : new string('X', s.Length - 4) + s.Substring(s.Length - 4);
         }
     }
 }

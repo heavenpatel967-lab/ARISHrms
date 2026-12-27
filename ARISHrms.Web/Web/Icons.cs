@@ -33,6 +33,7 @@ namespace ARISHrms.Web
             ["x"] = "<line x1='18' y1='6' x2='6' y2='18'/><line x1='6' y1='6' x2='18' y2='18'/>",
             ["upload"] = "<path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='17 8 12 3 7 8'/><line x1='12' y1='3' x2='12' y2='15'/>",
             ["user"] = "<path d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/><circle cx='12' cy='7' r='4'/>",
+            ["activity"] = "<polyline points='22 12 18 12 15 21 9 3 6 12 2 12'/>",
         };
 
         /// <summary>An icon by name (unknown names draw nothing).</summary>

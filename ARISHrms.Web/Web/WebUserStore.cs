@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using ARISHrms.Data;
 using Dapper;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Data.Sqlite;
 
 namespace ARISHrms.Web
@@ -16,6 +18,8 @@ namespace ARISHrms.Web
         public int IsAdmin { get; set; }
         public string Stamp { get; set; } = "";
         public string CreatedAt { get; set; } = "";
+        /// <summary>Screens and changes this user may use, e.g. "advances,advances.edit" (see Access). Not used for admins.</summary>
+        public string Access { get; set; } = "";
 
         public bool Admin => IsAdmin == 1;
     }
@@ -48,8 +52,21 @@ namespace ARISHrms.Web
                     Salt TEXT NOT NULL,
                     IsAdmin INTEGER NOT NULL DEFAULT 0,
                     Stamp TEXT NOT NULL,
-                    CreatedAt TEXT
+                    CreatedAt TEXT,
+                    Access TEXT
                 );");
+
+            // Before access lists, every user could change everything except the admin screens.
+            // Those users keep exactly that until an admin changes it on the Web users screen.
+            bool hasAccess = c.Query<string>("SELECT name FROM pragma_table_info('WebUsers')")
+                              .Any(n => string.Equals(n, "Access", StringComparison.OrdinalIgnoreCase));
+            if (!hasAccess)
+            {
+                using var tx = c.BeginTransaction();
+                c.Execute("ALTER TABLE WebUsers ADD COLUMN Access TEXT", transaction: tx);
+                c.Execute("UPDATE WebUsers SET Access = @all WHERE IsAdmin = 0", new { all = string.Join(",", ARISHrms.Web.Access.AllKeys) }, tx);
+                tx.Commit();
+            }
         }
 
         public static int Count()
@@ -76,6 +93,9 @@ namespace ARISHrms.Web
             return c.QueryFirstOrDefault<WebUser>("SELECT * FROM WebUsers WHERE UserName = @u", new { u = (userName ?? "").Trim() });
         }
 
+        /// <summary>The user with this name (any letter case), or null - for the sign-in log only.</summary>
+        public static WebUser FindByName(string userName) => string.IsNullOrWhiteSpace(userName) ? null : ByName(userName);
+
         /// <summary>The user when the password is right, otherwise null.</summary>
         public static WebUser Verify(string userName, string password)
         {
@@ -90,15 +110,30 @@ namespace ARISHrms.Web
             return CryptographicOperations.FixedTimeEquals(expected, actual) ? u : null;
         }
 
-        public static bool IsValid(int id, string stamp)
+        /// <summary>The user of a sign-in cookie, or null when that user was deleted or the password changed since.</summary>
+        public static WebUser ForCookie(int id, string stamp)
         {
-            if (string.IsNullOrEmpty(stamp)) return false;
+            if (string.IsNullOrEmpty(stamp)) return null;
             var u = ById(id);
-            return u != null && string.Equals(u.Stamp, stamp, StringComparison.Ordinal);
+            return u != null && string.Equals(u.Stamp, stamp, StringComparison.Ordinal) ? u : null;
+        }
+
+        /// <summary>What the sign-in cookie holds. Program.cs renews it when an admin changes the user's access.</summary>
+        public static ClaimsPrincipal Principal(WebUser user)
+        {
+            var claims = new List<Claim>
+            {
+                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+                new Claim(ClaimTypes.Name, user.UserName),
+                new Claim(StampClaim, user.Stamp),
+                new Claim(AdminClaim, user.Admin ? "1" : "0"),
+                new Claim(ARISHrms.Web.Access.Claim, user.Access ?? "")
+            };
+            return new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
         }
 
         /// <summary>Returns an error text, or null when the user was created.</summary>
-        public static string Create(string userName, string password, bool admin)
+        public static string Create(string userName, string password, bool admin, IEnumerable<string> access = null)
         {
             userName = (userName ?? "").Trim();
             string err = CheckName(userName) ?? CheckPassword(password);
@@ -107,8 +142,8 @@ namespace ARISHrms.Web
 
             byte[] salt = RandomNumberGenerator.GetBytes(16);
             using var c = Open();
-            c.Execute(@"INSERT INTO WebUsers (UserName, PasswordHash, Salt, IsAdmin, Stamp, CreatedAt)
-                        VALUES (@u, @h, @s, @a, @st, @now)",
+            c.Execute(@"INSERT INTO WebUsers (UserName, PasswordHash, Salt, IsAdmin, Stamp, CreatedAt, Access)
+                        VALUES (@u, @h, @s, @a, @st, @now, @acc)",
                 new
                 {
                     u = userName,
@@ -116,9 +151,24 @@ namespace ARISHrms.Web
                     s = Convert.ToBase64String(salt),
                     a = admin ? 1 : 0,
                     st = NewStamp(),
-                    now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
+                    now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                    acc = ARISHrms.Web.Access.Normalize(access)
                 });
             return null;
+        }
+
+        /// <summary>Admin on / off and the screens and changes a user may use. Returns an error text or null.</summary>
+        public static string SetAccess(int id, bool admin, IEnumerable<string> access, int currentUserId)
+        {
+            var u = ById(id);
+            if (u == null) return "User not found.";
+            if (id == currentUserId) return "You cannot change your own access.";
+            using var c = Open();
+            // one statement, so two admins taking admin away from each other at the same moment can't leave none
+            int n = c.Execute(@"UPDATE WebUsers SET IsAdmin = @a, Access = @acc
+                                WHERE Id = @id AND (@a = 1 OR IsAdmin = 0 OR (SELECT COUNT(*) FROM WebUsers WHERE IsAdmin = 1 AND Id <> @id) > 0)",
+                new { a = admin ? 1 : 0, acc = ARISHrms.Web.Access.Normalize(access), id });
+            return n == 1 ? null : "You cannot take admin away from the last admin.";
         }
 
         /// <summary>New password; every existing sign-in of this user ends. Returns an error text or null.</summary>

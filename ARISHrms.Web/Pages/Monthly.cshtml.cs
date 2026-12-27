@@ -85,6 +85,8 @@ namespace ARISHrms.Web.Pages
             var e = Find(code);
             if (e == null) return LocalRedirect("/Employees?go=monthly");
             DayOfWeek? day = string.IsNullOrEmpty(weekOff) || weekOff == "None" ? null : MonthlyAttendanceData.ParseDay(weekOff);
+            string old = ActivityLog.Safe(() => MonthlyAttendanceData.GetWeekOff(e.EmpCode, out _)?.ToString() ?? "None");
+            ActivityLog.Note(HttpContext, $"Week off: {old} → {(day.HasValue ? day.Value.ToString() : "None")}");
             MonthlyAttendanceData.SaveWeekOff(e.EmpCode, day);
             TempData["Msg"] = "Week off saved.";
             return LocalRedirect($"/Monthly/{Uri.EscapeDataString(e.EmpCode)}?month={Uri.EscapeDataString(month ?? "")}");
@@ -92,7 +94,12 @@ namespace ARISHrms.Web.Pages
 
         public IActionResult OnPostRounding(string code, string month, int rounding)
         {
-            if (rounding >= 0 && rounding <= 3) MonthlyAttendanceData.SaveRounding((OtRounding)rounding);
+            if (rounding >= 0 && rounding <= 3)
+            {
+                string old = ActivityLog.Safe(() => RoundingChoices[(int)MonthlyAttendanceData.GetRounding()]);
+                ActivityLog.Note(HttpContext, $"OT rounding (for everyone): {old} → {RoundingChoices[rounding]}");
+                MonthlyAttendanceData.SaveRounding((OtRounding)rounding);
+            }
             TempData["Msg"] = "Overtime rounding saved (for everyone).";
             return LocalRedirect($"/Monthly/{Uri.EscapeDataString(code ?? "")}?month={Uri.EscapeDataString(month ?? "")}");
         }

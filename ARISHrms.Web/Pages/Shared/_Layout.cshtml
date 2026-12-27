@@ -19,6 +19,7 @@
         path.StartsWith("/Dashboard", StringComparison.OrdinalIgnoreCase) ? "dashboard" :
         path.StartsWith("/Data", StringComparison.OrdinalIgnoreCase) ? "data" :
         path.StartsWith("/Users", StringComparison.OrdinalIgnoreCase) ? "users" :
+        path.StartsWith("/Activity", StringComparison.OrdinalIgnoreCase) ? "activity" :
         path.StartsWith("/Account", StringComparison.OrdinalIgnoreCase) ? "account" :
         path.StartsWith("/Employee", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/LeaveMarks", StringComparison.OrdinalIgnoreCase) ? "employees" :
         isHome ? "home" : "";
@@ -40,8 +41,15 @@
         ("Attendance", "reports", "/Reports", "list", "Late / Absent / History", false),
         ("Admin", "data", "/Data", "refresh", "Data & Imports", true),
         ("Admin", "users", "/Users", "shield", "Web users", true),
+        ("Admin", "activity", "/Activity", "activity", "Activity log", true),
         ("Account", "account", "/Account", "key", "Change my password", false),
     };
+    // a menu key is the screen it opens (see Access); Home and the password page are for everyone
+    bool Sees(string key) => key == "home" || key == "account" || Access.Can(User, key);
+
+    // bottom tabs: Money / Attendance open the first of their screens this user may see
+    string moneyTab = Sees("advances") ? "/Employees?go=advances" : Sees("loans") ? "/Employees?go=loans" : null;
+    string attendanceTab = Sees("attendance") ? "/Attendance" : Sees("monthly") ? "/Employees?go=monthly" : Sees("reports") ? "/Reports" : null;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -209,6 +217,18 @@
         @@keyframes pop { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:none; } }
 
         .remark { border-radius:12px; padding:10px 12px; margin-bottom:8px; display:flex; gap:8px; align-items:flex-start; }
+        .remark .by { font-size:12px; color:var(--muted); margin-top:4px; }
+
+        /* ---------- web users: access tick boxes ---------- */
+        .access-group { border-top:1px solid var(--line); padding:4px 0; }
+        .access-head { font-weight:700; font-size:14px; padding:10px 0 2px; }
+        label.chk.sub { padding-left:32px; min-height:36px; }
+        .access.admin-on .access-list { opacity:.4; }
+
+        /* ---------- activity log ---------- */
+        .act { border-bottom:1px solid var(--line); padding:10px 2px; }
+        .act:last-child { border-bottom:0; }
+        .act pre { white-space:pre-wrap; word-break:break-word; font:inherit; font-size:13px; margin:6px 0 0; background:#F8FAFC; border-radius:10px; padding:8px 10px; }
         .ledger { border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:10px; background:#fff; scroll-margin-top:calc(var(--top) + 12px); }
         .card.ledger { border:0; }
         .ledger:target { box-shadow:0 0 0 3px #93C5FD; }
@@ -280,6 +300,7 @@
                 @foreach (var m in menu)
                 {
                     if (m.admin && !isAdmin) { continue; }
+                    if (!m.admin && !Sees(m.key)) { continue; }
                     if (m.group != lastGroup && m.group.Length > 0)
                     {
                         <div class="grp">@m.group</div>
@@ -313,9 +334,18 @@
     {
         <nav class="tabs">
             <a href="/" class="@(section == "home" ? "on" : "")">@Icons.Get("home") Home</a>
-            <a href="/Employees" class="@(section == "employees" ? "on" : "")">@Icons.Get("users") People</a>
-            <a href="/Employees?go=advances" class="@(section == "advances" || section == "loans" ? "on" : "")">@Icons.Get("wallet") Money</a>
-            <a href="/Attendance" class="@(section == "attendance" || section == "monthly" || section == "reports" ? "on" : "")">@Icons.Get("clock") Attendance</a>
+            @if (Sees("employees"))
+            {
+                <a href="/Employees" class="@(section == "employees" ? "on" : "")">@Icons.Get("users") People</a>
+            }
+            @if (moneyTab != null)
+            {
+                <a href="@moneyTab" class="@(section == "advances" || section == "loans" ? "on" : "")">@Icons.Get("wallet") Money</a>
+            }
+            @if (attendanceTab != null)
+            {
+                <a href="@attendanceTab" class="@(section == "attendance" || section == "monthly" || section == "reports" ? "on" : "")">@Icons.Get("clock") Attendance</a>
+            }
             <button type="button" onclick="toggleMenu(true)">@Icons.Get("menu") More</button>
         </nav>
     }

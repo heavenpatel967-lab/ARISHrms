@@ -25,6 +25,12 @@ namespace ARISHrms.Web.Pages
         public List<string> Desigs { get; private set; } = new List<string>();
         public List<string> Cats { get; private set; } = new List<string>();
 
+        /// <summary>
+        /// Employee Master itself. Users who only open this list to pick someone for another screen
+        /// (e.g. Loan Ledger) see names and codes, but no phone numbers and no search by phone.
+        /// </summary>
+        public bool SeesDirectory => Access.Can(User, "employees");
+
         public string Heading => Go switch
         {
             "advances" => "Pick an employee - Advance Ledger",
@@ -83,7 +89,7 @@ namespace ARISHrms.Web.Pages
                     (e.FullName != null && e.FullName.ToLowerInvariant().Contains(q)) ||
                     (e.EmpCode != null && e.EmpCode.ToLowerInvariant().Contains(q)) ||
                     (e.CardNo != null && e.CardNo.ToLowerInvariant().Contains(q)) ||
-                    (e.Phone != null && e.Phone.ToLowerInvariant().Contains(q)));
+                    (SeesDirectory && e.Phone != null && e.Phone.ToLowerInvariant().Contains(q)));
 
             if (!string.IsNullOrEmpty(Dept)) f = f.Where(e => e.DepartmentName == Dept);
             if (!string.IsNullOrEmpty(Desig)) f = f.Where(e => e.Designation == Desig);

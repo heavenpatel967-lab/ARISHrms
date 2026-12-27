@@ -58,7 +58,10 @@
 <div class="row" style="margin-bottom:12px">
     <a class="btn green" href="/Loans/@(ec)?handler=Excel">Export to Excel</a>
     <a class="btn red" href="/Report/loans/@ec">Print / PDF</a>
-    <a class="btn light" href="/Employee/@ec">360 profile</a>
+    @if (Access.Can(User, "employees"))
+    {
+        <a class="btn light" href="/Employee/@ec">360 profile</a>
+    }
 </div>
 
 <partial name="_TrackRecord" model="tr" />

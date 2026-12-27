@@ -4,39 +4,48 @@
     ViewData["Title"] = "Home";
     int hour = DateTime.Now.Hour;
     string hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-    var tiles = new List<(string href, string icon, string color, string text, bool admin)>
+    // the screen each tile opens (see Access); "admin" = admins only
+    var tiles = new List<(string href, string icon, string color, string text, string screen)>
     {
-        ("/Employees", "users", "#2563EB", "Employee Master", false),
-        ("/Employees?go=advances", "wallet", "#059669", "Advance Ledger", false),
-        ("/Employees?go=loans", "bank", "#7C3AED", "Loan Ledger", false),
-        ("/Attendance", "clock", "#0E7490", "Attendance & Punches", false),
-        ("/Employees?go=monthly", "calendar", "#0891B2", "Monthly summary", false),
-        ("/Reports", "list", "#D97706", "Late / Absent / History", false),
-        ("/Employees?go=leaves", "map", "#65A30D", "Village Visits", false),
-        ("/Employees?go=documents", "file", "#DB2777", "Documents", false),
-        ("/Employees?status=inactive", "phone", "#0284C7", "Call old employees", false),
-        ("/Dashboard", "chart", "#475569", "Dashboard", false),
-        ("/Data", "refresh", "#DC2626", "Data & Imports", true),
+        ("/Employees", "users", "#2563EB", "Employee Master", "employees"),
+        ("/Employees?go=advances", "wallet", "#059669", "Advance Ledger", "advances"),
+        ("/Employees?go=loans", "bank", "#7C3AED", "Loan Ledger", "loans"),
+        ("/Attendance", "clock", "#0E7490", "Attendance & Punches", "attendance"),
+        ("/Employees?go=monthly", "calendar", "#0891B2", "Monthly summary", "monthly"),
+        ("/Reports", "list", "#D97706", "Late / Absent / History", "reports"),
+        ("/Employees?go=leaves", "map", "#65A30D", "Village Visits", "leaves"),
+        ("/Employees?go=documents", "file", "#DB2777", "Documents", "documents"),
+        ("/Employees?status=inactive", "phone", "#0284C7", "Call old employees", "employees"),
+        ("/Dashboard", "chart", "#475569", "Dashboard", "dashboard"),
+        ("/Data", "refresh", "#DC2626", "Data & Imports", "admin"),
+        ("/Activity", "activity", "#0F172A", "Activity log", "admin"),
     };
+    bool people = Access.Can(User, "employees");
 }
 
 <div class="card" style="background:linear-gradient(135deg,#0B1220,#1E3A8A);color:#fff">
     <div style="opacity:.8;font-size:13px">@hello, @(User.Identity?.Name)</div>
-    <div style="font-size:20px;font-weight:800;margin:2px 0 12px">ARIS HRMS</div>
-    <form method="get" action="/Employees">
-        <input style="width:100%;border:0" type="search" name="q" placeholder="Card no, code, name or phone" autocomplete="off" enterkeyhint="search" />
-    </form>
+    <div style="font-size:20px;font-weight:800;margin:2px 0 @(people ? "12px" : "0")">ARIS HRMS</div>
+    @if (people)
+    {
+        <form method="get" action="/Employees">
+            <input style="width:100%;border:0" type="search" name="q" placeholder="Card no, code, name or phone" autocomplete="off" enterkeyhint="search" />
+        </form>
+    }
 </div>
 
-<div class="kpis" style="grid-template-columns:1fr 1fr;margin-bottom:14px">
-    <a class="kpi green" href="/Employees?status=active"><div class="l">Active employees</div><div class="v">@Model.Active</div></a>
-    <a class="kpi dark" href="/Employees?status=inactive"><div class="l">Left / inactive</div><div class="v">@Model.Left</div></a>
-</div>
+@if (people)
+{
+    <div class="kpis" style="grid-template-columns:1fr 1fr;margin-bottom:14px">
+        <a class="kpi green" href="/Employees?status=active"><div class="l">Active employees</div><div class="v">@Model.Active</div></a>
+        <a class="kpi dark" href="/Employees?status=inactive"><div class="l">Left / inactive</div><div class="v">@Model.Left</div></a>
+    </div>
+}
 
 <div class="tiles">
     @foreach (var t in tiles)
     {
-        if (t.admin && !Ui.IsAdmin(User)) { continue; }
+        if (t.screen == "admin" ? !Ui.IsAdmin(User) : !Access.Can(User, t.screen)) { continue; }
         <a class="tile" href="@t.href">
             <div class="ti" style="background:@t.color">@Icons.Get(t.icon, 24)</div>
             @t.text

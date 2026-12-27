@@ -8,9 +8,13 @@
     <ul class="list">
         @foreach (var u in Model.All)
         {
-            <li>
+            <li id="u@(u.Id)" class="ledger" style="border:0;margin:0;padding:12px 2px">
                 <div class="row" style="justify-content:space-between">
-                    <div><b>@u.UserName</b> @if (u.Admin) { <span class="badge" style="background:#7C3AED">admin</span> }</div>
+                    <div>
+                        <b>@u.UserName</b>
+                        @if (u.Admin) { <span class="badge" style="background:#7C3AED">admin</span> }
+                        @if (u.Id == Model.MyId) { <span class="muted">(you)</span> }
+                    </div>
                     @if (u.Id != Model.MyId)
                     {
                         <form method="post" asp-page-handler="Delete" class="inline" data-confirm="Delete user @(u.UserName)?">
@@ -19,6 +23,24 @@
                         </form>
                     }
                 </div>
+                <div class="muted" style="margin-top:4px">@Access.Describe(u.Admin, u.Access)</div>
+
+                <details style="margin-top:6px">
+                    <summary><b>Access</b> <span class="muted">- what @u.UserName can see and change</span></summary>
+                    @if (u.Id == Model.MyId)
+                    {
+                        <p class="muted">You can't change your own access, so you can't lock yourself out. Another admin can.</p>
+                    }
+                    else
+                    {
+                        <form method="post" asp-page-handler="Access" style="margin-top:6px">
+                            <input type="hidden" name="id" value="@u.Id" />
+                            <partial name="_AccessForm" model="Model.FormFor(u)" />
+                            <button class="btn" type="submit" style="margin-top:8px">Save access</button>
+                        </form>
+                    }
+                </details>
+
                 <form method="post" asp-page-handler="Reset" class="row" style="margin-top:6px">
                     <input type="hidden" name="id" value="@u.Id" />
                     <input class="grow" type="password" name="password" placeholder="New password for @u.UserName" autocomplete="new-password" required />
@@ -36,7 +58,41 @@
             <input class="grow" type="text" name="userName" placeholder="User name" autocapitalize="none" required />
             <input class="grow" type="password" name="password" placeholder="Password (8+ characters)" autocomplete="new-password" required />
         </div>
-        <label class="chk" style="margin:10px 0"><input type="checkbox" name="admin" value="true" /> Admin (can add / remove users)</label>
+        <div style="margin:10px 0">
+            <partial name="_AccessForm" model="Model.FormFor(null)" />
+        </div>
         <button class="btn green" type="submit">➕ Add user</button>
     </form>
 </div>
+
+<div class="card">
+    <h2>How access works</h2>
+    <ul class="muted" style="margin:0;padding-left:18px">
+        <li>A ticked screen shows in that user's menu. They can open it, search, and download its Excel and Print / PDF.</li>
+        <li>Under each screen, tick only the changes that user may make. Everything else has no button for them, and the program refuses it even if someone tries.</li>
+        <li>A change to someone's access counts from their next tap. They don't have to sign in again.</li>
+        <li>Every change, refused attempt, download and sign-in is in <a href="/Activity">Activity log</a>.</li>
+    </ul>
+</div>
+
+<script>
+    // a ticked change also ticks its screen; an unticked screen unticks its changes; Admin greys out the list
+    document.querySelectorAll('[data-access]').forEach(function (box) {
+        function sync() {
+            var admin = box.querySelector('[data-admin]');
+            box.classList.toggle('admin-on', admin.checked);
+        }
+        box.addEventListener('change', function (e) {
+            var t = e.target;
+            if (t.hasAttribute('data-needs') && t.checked) {
+                var s = box.querySelector('[data-screen="' + t.getAttribute('data-needs') + '"]');
+                if (s) s.checked = true;
+            }
+            if (t.hasAttribute('data-screen') && !t.checked) {
+                box.querySelectorAll('[data-needs="' + t.getAttribute('data-screen') + '"]').forEach(function (x) { x.checked = false; });
+            }
+            sync();
+        });
+        sync();
+    });
+</script>

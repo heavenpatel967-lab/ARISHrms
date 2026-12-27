@@ -44,6 +44,7 @@ namespace ARISHrms.Web.Pages
             }
 
             await LoginModel.SignIn(HttpContext, user);
+            ActivityLog.SignIn(HttpContext, user, "Created the first admin user", ActivityLog.Done);
             TempData["Msg"] = "Admin user created. Add the other users from the menu → Web users.";
             return LocalRedirect("/");
         }
