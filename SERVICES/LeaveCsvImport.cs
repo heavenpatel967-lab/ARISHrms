@@ -190,7 +190,68 @@ namespace ARISHrms.Services
             using var c = new SqliteConnection(DatabaseInitializer.ConnectionString);
             c.Open();
             using var t = c.BeginTransaction();
+            SaveRows(c, t, parsed);
+            t.Commit();
+        }
 
+        /// <summary>Village visits saved now, and how many of them were added by hand in the app (not from a CSV).</summary>
+        public static (int total, int byHand) CountSaved()
+        {
+            using var c = new SqliteConnection(DatabaseInitializer.ConnectionString);
+            c.Open();
+            return (c.ExecuteScalar<int>("SELECT COUNT(*) FROM VillageVisits"),
+                    c.ExecuteScalar<int>("SELECT COUNT(*) FROM VillageVisits WHERE ApprovedBy IS NULL OR ApprovedBy <> 'CSV import'"));
+        }
+
+        /// <summary>Columns of the backup file: the import's own columns first, so the file can be imported again.</summary>
+        public const string BackupHeader = "Card No,Departure,Expected Return,Actual Return,Remarks,Late Days,Source";
+
+        /// <summary>
+        /// Replaces every village visit with the rows of the file, in one step: the visits saved now are first written
+        /// to backupPath (same columns as the import, so that file can be imported again to undo this), then all of
+        /// them are deleted and the file's rows are saved. If anything fails, nothing changes.
+        /// Returns how many visits were deleted.
+        /// </summary>
+        public static int Replace(LeaveCsvResult parsed, string backupPath)
+        {
+            using var c = new SqliteConnection(DatabaseInitializer.ConnectionString);
+            c.Open();
+            using var t = c.BeginTransaction();
+
+            var old = c.Query<VillageVisit>("SELECT * FROM VillageVisits ORDER BY EmpCode, DepartureDate, Id", transaction: t).ToList();
+            var sb = new StringBuilder(BackupHeader).Append("\r\n");
+            foreach (var v in old)
+            {
+                sb.Append(Csv(v.EmpCode)).Append(',')
+                  .Append(v.DepartureDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)).Append(',')
+                  .Append(v.ExpectedReturn.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)).Append(',')
+                  .Append(v.ActualReturn.HasValue ? v.ActualReturn.Value.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) : "").Append(',')
+                  .Append(Csv(v.ReasonNotes)).Append(',')
+                  .Append(v.LateDays.ToString(CultureInfo.InvariantCulture)).Append(',')
+                  .Append(Csv(string.Equals(v.ApprovedBy, "CSV import", StringComparison.Ordinal) ? "CSV import" : "added in the app"))
+                  .Append("\r\n");
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(backupPath));
+            // CreateNew: an earlier backup is never overwritten
+            using (var fs = new FileStream(backupPath, FileMode.CreateNew, FileAccess.Write))
+            using (var w = new StreamWriter(fs, new UTF8Encoding(true)))
+                w.Write(sb.ToString());
+
+            c.Execute("DELETE FROM VillageVisits", transaction: t);
+            SaveRows(c, t, parsed);      // the table is empty now: only rows that are twice in the file are skipped
+            t.Commit();
+            return old.Count;
+        }
+
+        /// <summary>A CSV value: quoted when it has a comma or a quote; line breaks become spaces.</summary>
+        private static string Csv(string v)
+        {
+            v = (v ?? "").Replace("\r", " ").Replace("\n", " ");
+            return v.IndexOf(',') >= 0 || v.IndexOf('"') >= 0 ? "\"" + v.Replace("\"", "\"\"") + "\"" : v;
+        }
+
+        private static void SaveRows(SqliteConnection c, SqliteTransaction t, LeaveCsvResult parsed)
+        {
             var known = new HashSet<string>(c.Query<string>("SELECT EmpCode FROM Employees", transaction: t));
 
             foreach (var r in parsed.Rows)
@@ -220,8 +281,6 @@ namespace ARISHrms.Services
                 if (!known.Contains(r.EmpCode) && !parsed.UnknownEmployees.Contains(r.EmpCode))
                     parsed.UnknownEmployees.Add(r.EmpCode);
             }
-
-            t.Commit();
         }
     }
 }

@@ -96,7 +96,15 @@
 @if (canImport)
 {
     <div class="card ledger" id="import">
-        <h2>Import old village visits (CSV)</h2>
+        <h2>Import village visits (CSV)</h2>
+        @if (Model.BackupName != null)
+        {
+            <div class="flash ok">
+                <span>The old village visits were saved first.
+                    <a href="/Leaves?handler=Backup&amp;name=@Model.BackupName">⬇ Download the backup (CSV)</a>
+                    - importing it with "Replace all" puts them back.</span>
+            </div>
+        }
         @if (Model.Preview != null)
         {
             var p = Model.Preview;
@@ -117,16 +125,41 @@
                     Found <b>@p.Rows.Count</b> village visit(s) for <b>@p.Rows.Select(r => r.EmpCode).Distinct().Count()</b> employee(s).
                     @if (p.Skipped > 0) { <span>@p.Skipped row(s) will be skipped (blank or unreadable dates).</span> }
                 </p>
-                <p class="muted">@p.ColumnInfo · Visits that are already saved are not added twice.</p>
+                <p class="muted">@p.ColumnInfo</p>
                 @if (p.SkippedLines.Count > 0)
                 {
                     <details><summary class="muted">Skipped rows</summary><div class="muted">@string.Join(" · ", p.SkippedLines.Take(30))</div></details>
                 }
-                <form method="post" asp-page-handler="Import" asp-route-code="@(e?.EmpCode)" class="row" style="margin-top:8px">
-                    <input type="hidden" name="token" value="@Model.PreviewToken" />
-                    <button class="btn green" type="submit">Import now</button>
+                <div class="ledger" style="margin-top:10px">
+                    <b>Add the new visits only</b>
+                    <div class="muted">The @Model.SavedCount visit(s) saved now stay as they are. A visit that is already saved is not added again, and is not updated.</div>
+                    <form method="post" asp-page-handler="Import" asp-route-code="@(e?.EmpCode)" class="row" style="margin-top:8px">
+                        <input type="hidden" name="token" value="@Model.PreviewToken" />
+                        <button class="btn green" type="submit">Add new visits</button>
+                    </form>
+                </div>
+                @if (Ui.IsAdmin(User))
+                {
+                    // a visit that is in the file twice is saved once
+                    int distinct = p.Rows.Select(r => (r.EmpCode, r.Departure.Date, r.ExpectedReturn.Date)).Distinct().Count();
+                    <div class="ledger" style="margin-top:10px;border-color:#FCA5A5;background:#FEF2F2">
+                        <b style="color:#B91C1C">Replace all village visits with this file</b>
+                        <div style="margin-top:4px">
+                            Deletes all <b>@Model.SavedCount</b> village visit(s) saved now@(Model.SavedByHand > 0 ? ", including " + Model.SavedByHand + " added in the app (not from a CSV)" : ""),
+                            and saves the <b>@distinct</b> from this file instead@(p.Rows.Count > distinct ? " (" + (p.Rows.Count - distinct) + " row(s) are in the file twice)" : "").
+                        </div>
+                        <div class="muted">The old visits are saved to a backup file first; importing that file with "Replace all" puts them back.
+                            The informed / without-informing leave marks are not touched.</div>
+                        <form method="post" asp-page-handler="Replace" asp-route-code="@(e?.EmpCode)" class="row" style="margin-top:8px"
+                              data-confirm="Delete all @(Model.SavedCount) village visits and save the @(distinct) from this file instead?">
+                            <input type="hidden" name="token" value="@Model.PreviewToken" />
+                            <button class="btn red" type="submit">Replace all</button>
+                        </form>
+                    </div>
+                }
+                <div class="row" style="margin-top:10px">
                     <a class="btn light" href="/Leaves/@(e == null ? "" : Uri.EscapeDataString(e.EmpCode))">Cancel</a>
-                </form>
+                </div>
             }
         }
         else
@@ -135,7 +168,7 @@
                 <input class="grow" type="file" name="file" accept=".csv" required />
                 <button class="btn purple" type="submit">Check file</button>
             </form>
-            <p class="muted">You see what will be imported before anything is saved.</p>
+            <p class="muted">You see what will be imported before anything is saved.@(Ui.IsAdmin(User) ? " Then you can add only the new visits, or replace all village visits with the file." : "")</p>
         }
     </div>
 }
