@@ -1,0 +1,181 @@
+@page "{code?}"
+@model LateModel
+@{
+    var e = Model.Emp;
+    ViewData["Title"] = e == null ? "Late coming" : "Late coming · " + AppData.OrDash(e.FullName);
+    bool canAdd = Access.Can(User, "late.add");
+    bool canDelete = Access.Can(User, "late.delete");
+    bool admin = Ui.IsAdmin(User);
+    bool people = Access.Can(User, "employees");
+    string today = AppData.Iso(DateTime.Today);
+}
+
+@if (e == null)
+{
+    @* ---------------- one day: everyone who came late ---------------- *@
+    <form method="get" class="card">
+        <div class="row">
+            <a class="btn light small" href="@Model.DayUrl(Model.Day.AddDays(-1))">‹ Prev</a>
+            <input type="date" name="date" value="@AppData.Iso(Model.Day)" max="@today" data-autosave />
+            <a class="btn light small" href="@Model.DayUrl(Model.Day.AddDays(1))">Next ›</a>
+            <button class="btn small" type="submit">Show</button>
+            <a class="btn light small" href="/Employees?go=late">One employee</a>
+        </div>
+    </form>
+
+    @if (canAdd)
+    {
+        <div class="card">
+            <h2>Add a late entry</h2>
+            <form method="post" asp-page-handler="Add">
+                <div class="row">
+                    <input class="grow" type="text" name="emp" list="late-emps" placeholder="Employee: code, card no or name" autocomplete="off" required />
+                    <datalist id="late-emps">
+                        @foreach (var p in Model.Active)
+                        {
+                            <option value="@(p.EmpCode + " - " + AppData.OrDash(p.FullName))"></option>
+                        }
+                    </datalist>
+                </div>
+                <div class="row" style="margin-top:8px">
+                    <label>Date<br /><input type="date" name="date" value="@AppData.Iso(Model.Day)" max="@today" required /></label>
+                    <label>Came at<br /><input type="time" name="time" required /></label>
+                </div>
+                <div class="row" style="margin-top:8px">
+                    <input class="grow" type="text" name="text" maxlength="300" placeholder="Remark (e.g. bus late, informed in advance)" />
+                    <button class="btn" type="submit">Save</button>
+                </div>
+            </form>
+        </div>
+    }
+
+    <div class="card">
+        <div class="row" style="justify-content:space-between">
+            <h2 style="margin:0">Late on @Ui.Date(Model.Day) (@Model.Entries.Count)</h2>
+            @if (Model.Entries.Count > 0)
+            {
+                <a class="btn small green" href="/Late?handler=Excel&amp;date=@AppData.Iso(Model.Day)">Excel</a>
+            }
+        </div>
+        @if (Model.Entries.Count == 0)
+        {
+            <p class="muted">Nobody was entered as late on this day.</p>
+        }
+        else
+        {
+            <div class="scroll" style="margin-top:8px">
+                <table class="t stack">
+                    <tr><th>Came at</th><th>Code</th><th>Name</th><th>Department</th><th>Remark</th>@if (admin) { <th>Added by</th> }@if (canDelete) { <th></th> }</tr>
+                    @foreach (var x in Model.Entries)
+                    {
+                        var p = Model.PersonOf(x);
+                        <tr>
+                            <td style="color:#DC2626;font-weight:700">@x.LateTime</td>
+                            <td>@(p?.EmpCode ?? x.EmpCode)</td>
+                            <td><a href="@Model.EmpUrl(p?.EmpCode ?? x.EmpCode)">@AppData.OrDash(p?.FullName)</a></td>
+                            <td>@AppData.OrDash(p?.DepartmentName)</td>
+                            <td>@x.Text</td>
+                            @if (admin)
+                            {
+                                <td class="muted">@(Model.AddedBy.TryGetValue(x.Id, out var a) ? a.UserName + " · " + a.AtDisplay : "")</td>
+                            }
+                            @if (canDelete)
+                            {
+                                <td>
+                                    <form method="post" asp-page-handler="Delete" class="inline" data-confirm="Delete this late entry?">
+                                        <input type="hidden" name="id" value="@x.Id" />
+                                        <button class="btn small light" type="submit">Delete</button>
+                                    </form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </table>
+            </div>
+        }
+    </div>
+}
+else
+{
+    @* ---------------- one employee: all their late entries ---------------- *@
+    string ec = Uri.EscapeDataString(e.EmpCode);
+    <div class="card">
+        <div class="row" style="justify-content:space-between">
+            <div>
+                <b>@e.DisplayName</b>
+                <div class="muted">@AppData.OrDash(e.DepartmentName)</div>
+            </div>
+            <span class="verdict" style="background:@Ui.Color(LateEntryStore.BadgeColor(Model.Entries))">@LateEntryStore.BadgeText(Model.Entries)</span>
+        </div>
+        <div class="row" style="margin-top:10px">
+            <a class="btn small light" href="/Employees?go=late">Change</a>
+            <a class="btn small light" href="/Late">Today's list</a>
+            @if (people)
+            {
+                <a class="btn small light" href="/Employee/@ec">360 profile</a>
+            }
+        </div>
+    </div>
+
+    @if (canAdd)
+    {
+        <div class="card">
+            <h2>Add a late entry</h2>
+            <form method="post" asp-page-handler="Add" asp-route-code="@e.EmpCode">
+                <input type="hidden" name="code" value="@e.EmpCode" />
+                <div class="row">
+                    <label>Date<br /><input type="date" name="date" value="@today" max="@today" required /></label>
+                    <label>Came at<br /><input type="time" name="time" required /></label>
+                </div>
+                <div class="row" style="margin-top:8px">
+                    <input class="grow" type="text" name="text" maxlength="300" placeholder="Remark (e.g. bus late, informed in advance)" />
+                    <button class="btn" type="submit">Save</button>
+                </div>
+            </form>
+        </div>
+    }
+
+    <div class="card">
+        <div class="row" style="justify-content:space-between">
+            <h2 style="margin:0">Late entries (@Model.Entries.Count)</h2>
+            @if (Model.Entries.Count > 0)
+            {
+                <a class="btn small green" href="/Late/@(ec)?handler=Excel">Excel</a>
+            }
+        </div>
+        @if (Model.Entries.Count == 0)
+        {
+            <p class="muted">Never late.</p>
+        }
+        else
+        {
+            <div class="scroll" style="margin-top:8px">
+                <table class="t stack">
+                    <tr><th>Date</th><th>Came at</th><th>Remark</th>@if (admin) { <th>Added by</th> }@if (canDelete) { <th></th> }</tr>
+                    @foreach (var x in Model.Entries)
+                    {
+                        <tr>
+                            <td style="white-space:nowrap"><a href="@Model.DayUrl(x.LateDate)">@x.DateDisplay</a></td>
+                            <td style="color:#DC2626;font-weight:700">@x.LateTime</td>
+                            <td>@x.Text</td>
+                            @if (admin)
+                            {
+                                <td class="muted">@(Model.AddedBy.TryGetValue(x.Id, out var a) ? a.UserName + " · " + a.AtDisplay : "")</td>
+                            }
+                            @if (canDelete)
+                            {
+                                <td>
+                                    <form method="post" asp-page-handler="Delete" asp-route-code="@e.EmpCode" class="inline" data-confirm="Delete this late entry?">
+                                        <input type="hidden" name="id" value="@x.Id" />
+                                        <input type="hidden" name="code" value="@e.EmpCode" />
+                                        <button class="btn small light" type="submit">Delete</button>
+                                    </form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </table>
+            </div>
+        }
+    </div>
+}

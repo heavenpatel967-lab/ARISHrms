@@ -14,6 +14,7 @@
         path.StartsWith("/Monthly", StringComparison.OrdinalIgnoreCase) || go == "monthly" ? "monthly" :
         path.StartsWith("/Attendance", StringComparison.OrdinalIgnoreCase) ? "attendance" :
         path.StartsWith("/Reports", StringComparison.OrdinalIgnoreCase) || go == "history" ? "reports" :
+        path.StartsWith("/Late", StringComparison.OrdinalIgnoreCase) || go == "late" ? "late" :
         path.StartsWith("/Leaves", StringComparison.OrdinalIgnoreCase) || go == "leaves" ? "leaves" :
         path.StartsWith("/Documents", StringComparison.OrdinalIgnoreCase) || go == "documents" ? "documents" :
         path.StartsWith("/Dashboard", StringComparison.OrdinalIgnoreCase) ? "dashboard" :
@@ -39,6 +40,7 @@
         ("Attendance", "attendance", "/Attendance", "clock", "Attendance & Punches", false),
         ("Attendance", "monthly", "/Employees?go=monthly", "calendar", "Monthly summary", false),
         ("Attendance", "reports", "/Reports", "list", "Late / Absent / History", false),
+        ("Attendance", "late", "/Late", "alert", "Late coming", false),
         ("Admin", "data", "/Data", "refresh", "Data & Imports", true),
         ("Admin", "users", "/Users", "shield", "Web users", true),
         ("Admin", "activity", "/Activity", "activity", "Activity log", true),
@@ -49,7 +51,7 @@
 
     // bottom tabs: Money / Attendance open the first of their screens this user may see
     string moneyTab = Sees("advances") ? "/Employees?go=advances" : Sees("loans") ? "/Employees?go=loans" : null;
-    string attendanceTab = Sees("attendance") ? "/Attendance" : Sees("monthly") ? "/Employees?go=monthly" : Sees("reports") ? "/Reports" : null;
+    string attendanceTab = Sees("attendance") ? "/Attendance" : Sees("monthly") ? "/Employees?go=monthly" : Sees("reports") ? "/Reports" : Sees("late") ? "/Late" : null;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -344,7 +346,7 @@
             }
             @if (attendanceTab != null)
             {
-                <a href="@attendanceTab" class="@(section == "attendance" || section == "monthly" || section == "reports" ? "on" : "")">@Icons.Get("clock") Attendance</a>
+                <a href="@attendanceTab" class="@(section == "attendance" || section == "monthly" || section == "reports" || section == "late" ? "on" : "")">@Icons.Get("clock") Attendance</a>
             }
             <button type="button" onclick="toggleMenu(true)">@Icons.Get("menu") More</button>
         </nav>

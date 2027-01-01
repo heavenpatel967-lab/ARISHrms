@@ -57,6 +57,9 @@ namespace ARISHrms.Web
             new Group("monthly", "Monthly summary",
                 new Option("monthly.settings", "Change week off and OT rounding")),
             new Group("reports", "Late / Absent / History"),
+            new Group("late", "Late coming (entered by hand)",
+                new Option("late.add", "Add late entries"),
+                new Option("late.delete", "Delete late entries")),
         };
 
         /// <summary>Every screen and edit key, in list order. Users who existed before access lists got all of them.</summary>

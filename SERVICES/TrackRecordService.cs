@@ -162,6 +162,78 @@ namespace ARISHrms.Services
     }
 
     // =====================================================================================
+    //  Late coming - entered by hand: the date, the time the employee came, and a remark
+    // =====================================================================================
+
+    public class LateEntry
+    {
+        public int Id { get; set; }
+        public string EmpCode { get; set; } = "";
+        public DateTime LateDate { get; set; }
+        public string LateTime { get; set; } = "";       // HH:mm, when the employee came
+        public string Text { get; set; } = "";
+        public DateTime CreatedAt { get; set; }
+
+        public string DateDisplay => LateDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);
+    }
+
+    public static class LateEntryStore
+    {
+        private static string Day(DateTime d) => d.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        /// <summary>Newest first.</summary>
+        public static List<LateEntry> ForEmployee(string empCode)
+        {
+            using var c = new SqliteConnection(DatabaseInitializer.ConnectionString);
+            c.Open();
+            return c.Query<LateEntry>(
+                "SELECT * FROM LateEntries WHERE EmpCode = @k ORDER BY LateDate DESC, LateTime DESC, Id DESC",
+                new { k = EmployeeLookup.Key(empCode) }).ToList();
+        }
+
+        /// <summary>Everyone who was late on one day, earliest time first.</summary>
+        public static List<LateEntry> ForDate(DateTime date)
+        {
+            using var c = new SqliteConnection(DatabaseInitializer.ConnectionString);
+            c.Open();
+            return c.Query<LateEntry>("SELECT * FROM LateEntries WHERE LateDate = @d ORDER BY LateTime, Id", new { d = Day(date) }).ToList();
+        }
+
+        public static LateEntry ById(int id)
+        {
+            using var c = new SqliteConnection(DatabaseInitializer.ConnectionString);
+            c.Open();
+            return c.QueryFirstOrDefault<LateEntry>("SELECT * FROM LateEntries WHERE Id = @id", new { id });
+        }
+
+        /// <param name="time">HH:mm</param>
+        public static int Add(string empCode, DateTime date, string time, string text)
+        {
+            using var c = new SqliteConnection(DatabaseInitializer.ConnectionString);
+            c.Open();
+            return c.QuerySingle<int>(
+                @"INSERT INTO LateEntries (EmpCode, LateDate, LateTime, Text, CreatedAt)
+                  VALUES (@k, @d, @t, @x, @now); SELECT last_insert_rowid();",
+                new { k = EmployeeLookup.Key(empCode), d = Day(date), t = (time ?? "").Trim(), x = (text ?? "").Trim(), now = DateTime.Now });
+        }
+
+        public static void Delete(int id)
+        {
+            using var c = new SqliteConnection(DatabaseInitializer.ConnectionString);
+            c.Open();
+            c.Execute("DELETE FROM LateEntries WHERE Id = @id", new { id });
+        }
+
+        /// <summary>Green "Never late", or red as soon as there is one late entry.</summary>
+        public static string BadgeText(IList<LateEntry> late) =>
+            late == null || late.Count == 0
+                ? "Never late"
+                : $"Late {late.Count} time{(late.Count == 1 ? "" : "s")} - last on {late.Max(x => x.LateDate).ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture)}";
+
+        public static string BadgeColor(IList<LateEntry> late) => late == null || late.Count == 0 ? "#27AE60" : "#E74C3C";
+    }
+
+    // =====================================================================================
     //  Pure logic (no database) - tested separately
     // =====================================================================================
 

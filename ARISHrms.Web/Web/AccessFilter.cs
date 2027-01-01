@@ -143,6 +143,7 @@ namespace ARISHrms.Web
             "leaves" => "leaves",
             "documents" => "documents",
             "history" => "reports",
+            "late" => "late",
             _ => "employees"
         };
 
@@ -233,6 +234,11 @@ namespace ARISHrms.Web
                 .Post("MonData", Admin, "Changed MONDATA path")
                 .Get("ExportDaily", "Downloaded late / absent Excel")
                 .Get("ExportHistory", "Downloaded history Excel"),
+
+            ["/Late"] = P("Late coming", "late")
+                .Post("Add", "late.add", ActivityLog.AddedLate)
+                .Post("Delete", "late.delete", "Deleted late entry")
+                .Get("Excel", "Downloaded late coming Excel"),
 
             ["/Data"] = P("Data & Imports", Admin)
                 .Post("Scan", Admin, "Checked DBFS folder")

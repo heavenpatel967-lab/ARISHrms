@@ -102,6 +102,29 @@ namespace ARISHrms.Services
             return t;
         }
 
+        public static ReportTable LateTable(IEnumerable<LateEntry> late)
+        {
+            var t = new ReportTable
+            {
+                Headers = { "Date", "Came at", "Remark" },
+                Widths = { 1.3, 0.9, 6 },
+                EmptyText = "Never late."
+            };
+            foreach (var x in late.OrderByDescending(e => e.LateDate).ThenByDescending(e => e.LateTime).ThenByDescending(e => e.Id))
+            {
+                t.Rows.Add(new List<ReportCell> { C(x.DateDisplay), C(x.LateTime, "#E74C3C", true), C(x.Text) });
+                t.RowBackgrounds.Add(null);
+            }
+            return t;
+        }
+
+        public static void AddLateComing(Report r, IList<LateEntry> late)
+        {
+            r.Blocks.Add(new ReportHeading { Text = "LATE COMING" });
+            r.Blocks.Add(new ReportFields { Items = { ("Late coming", C(LateEntryStore.BadgeText(late), LateEntryStore.BadgeColor(late), true)) } });
+            if (late.Count > 0) r.Blocks.Add(LateTable(late));
+        }
+
         public static ReportTable VillageVisitTable(IEnumerable<VillageVisit> visits)
         {
             var t = new ReportTable
@@ -218,7 +241,7 @@ namespace ARISHrms.Services
 
         public static Report EmployeeSummary(EmployeeHeader h, SummaryFinancials fin, string financialNote,
             IList<AdvanceTakenEntry> ticks, IList<EmployeeRemark> remarks, IList<VillageVisit> visits,
-            LeaveReliabilityResult leave, DateTime today, MonthlyLeaveSummary leaves = null)
+            LeaveReliabilityResult leave, DateTime today, MonthlyLeaveSummary leaves = null, IList<LateEntry> late = null)
         {
             var r = new Report { Title = "360° EMPLOYEE SUMMARY REPORT", Subtitle = $"{h.Name}  ({h.Codes})" };
             AddEmployeeHeader(r, h);
@@ -248,6 +271,8 @@ namespace ARISHrms.Services
 
             r.Blocks.Add(new ReportHeading { Text = "ADVANCE TAKEN HISTORY (all dates)" });
             r.Blocks.Add(AdvanceTakenTable(ticks));
+
+            if (late != null) AddLateComing(r, late);
 
             AddTrackRecord(r, remarks, visits, leave, leaves);
             return r;

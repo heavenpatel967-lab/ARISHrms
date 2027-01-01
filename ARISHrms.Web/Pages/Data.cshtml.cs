@@ -93,7 +93,7 @@ namespace ARISHrms.Web.Pages
                     sb.Append($"Folder Sync Complete. Files used: {string.Join(" > ", scan.SourceFiles.Select(f => f.FileName))}. ");
                     sb.Append($"Employees imported / updated: {employees.Count} (active {scan.ActiveCount}, left {scan.LeftCount}).");
                     if (removed > 0) sb.Append($" Removed from the app: {removed}.");
-                    if (kept > 0) sb.Append($" Kept because they have village visits, documents, advance ticks or remarks: {kept}.");
+                    if (kept > 0) sb.Append($" Kept because they have village visits, documents, advance ticks, remarks or late entries: {kept}.");
                     sb.Append(" Report: " + report);
                     TempData["Msg"] = sb.ToString();
                 }

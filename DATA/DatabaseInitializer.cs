@@ -150,7 +150,19 @@ namespace ARISHrms.Data
                         Note TEXT,
                         UpdatedAt DATETIME,
                         UNIQUE(EmpCode, AbsenceDate)
-                    );");
+                    );
+
+                    -- late coming, entered by hand (web version): date, the time the employee came, remark
+                    CREATE TABLE IF NOT EXISTS LateEntries (
+                        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        EmpCode TEXT NOT NULL,
+                        LateDate DATE NOT NULL,
+                        LateTime TEXT NOT NULL,
+                        Text TEXT,
+                        CreatedAt DATETIME
+                    );
+                    CREATE INDEX IF NOT EXISTS IX_LateEntries_Emp ON LateEntries (EmpCode);
+                    CREATE INDEX IF NOT EXISTS IX_LateEntries_Date ON LateEntries (LateDate);");
 
                 // 5. Leaves & Village Visits
                 connection.Execute(@"
