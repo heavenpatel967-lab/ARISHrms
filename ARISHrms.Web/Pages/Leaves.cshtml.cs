@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ARISHrms.Data;
 using ARISHrms.Models;
 using ARISHrms.Services;
@@ -18,6 +19,27 @@ namespace ARISHrms.Web.Pages
         // CSV preview (step 1 of the import)
         public LeaveCsvResult Preview { get; private set; }
         public string PreviewToken { get; private set; }
+        /// <summary>Village visits saved now, and how many were added in the app (for "Replace all").</summary>
+        public int SavedCount { get; private set; }
+        public int SavedByHand { get; private set; }
+        /// <summary>After "Replace all": the backup file of the old visits, for the download link.</summary>
+        public string BackupName { get; private set; }
+
+        // backups of "Replace all", next to ArisHRMS.db
+        private static readonly Regex BackupRx = new Regex(@"^VillageVisits-before-replace-\d{8}-\d{6}(-\d{1,2})?\.csv$");
+        private static string BackupFolder => Path.Combine(DatabaseInitializer.AppFolder, "Backups");
+
+        /// <summary>A backup name that isn't used yet (two replaces in the same second get -2, -3, ...).</summary>
+        private static string NewBackupName()
+        {
+            string stem = $"VillageVisits-before-replace-{DateTime.Now:yyyyMMdd-HHmmss}";
+            for (int i = 1; i < 100; i++)
+            {
+                string name = stem + (i == 1 ? "" : "-" + i) + ".csv";
+                if (!System.IO.File.Exists(Path.Combine(BackupFolder, name))) return name;
+            }
+            return stem + "-99.csv";     // then the backup can't be written and nothing is changed
+        }
 
         private static void EnsureLeaveTypes()
         {
@@ -35,16 +57,23 @@ namespace ARISHrms.Web.Pages
             return c.QuerySingleOrDefault<int?>("SELECT Id FROM LeaveTypes WHERE LeaveCode = 'VV'") ?? 1;
         }
 
-        public IActionResult OnGet(string code, string preview)
+        public IActionResult OnGet(string code, string preview, string backup)
         {
             try { EnsureLeaveTypes(); } catch (Exception ex) { TempData["Err"] = "Error initializing leave types: " + ex.Message; }
 
             string file = UploadStash.Find(preview);
             if (file != null)
             {
-                try { Preview = LeaveCsvImport.Parse(LeaveCsvImport.ReadLines(file), DateTime.Today); PreviewToken = preview; }
+                try
+                {
+                    Preview = LeaveCsvImport.Parse(LeaveCsvImport.ReadLines(file), DateTime.Today);
+                    PreviewToken = preview;
+                    (SavedCount, SavedByHand) = LeaveCsvImport.CountSaved();
+                }
                 catch (Exception ex) { TempData["Err"] = "Could not read the CSV file: " + ex.Message; }
             }
+            if (backup != null && BackupRx.IsMatch(backup) && Ui.IsAdmin(User) && System.IO.File.Exists(Path.Combine(BackupFolder, backup)))
+                BackupName = backup;
 
             if (string.IsNullOrWhiteSpace(code)) return Page();
             Emp = AppData.FindEmployee(code);
@@ -175,6 +204,65 @@ namespace ARISHrms.Web.Pages
             catch (Exception ex) { TempData["Err"] = "Could not save the records - nothing was imported. " + ex.Message; }
             finally { UploadStash.Delete(token); }
             return Back(code);
+        }
+
+        /// <summary>
+        /// Admins only (AccessFilter): deletes every village visit and saves the file's visits instead, in one step.
+        /// The old visits are written to a backup CSV first, which can be imported again to undo it.
+        /// </summary>
+        public IActionResult OnPostReplace(string code, string token)
+        {
+            string file = UploadStash.Find(token);
+            if (file == null) { TempData["Err"] = "The uploaded file is no longer available - upload it again."; return Back(code); }
+            string backupName = null;
+            try
+            {
+                var result = LeaveCsvImport.Parse(LeaveCsvImport.ReadLines(file), DateTime.Today);
+                if (result.Rows.Count == 0)
+                {
+                    TempData["Err"] = "No records could be read from this file, so nothing was deleted.";
+                    return Back(code);
+                }
+
+                var (total, byHand) = LeaveCsvImport.CountSaved();
+                backupName = NewBackupName();
+                string backupPath = Path.Combine(BackupFolder, backupName);
+                int deleted = LeaveCsvImport.Replace(result, backupPath);
+
+                ActivityLog.Note(HttpContext, "File: " + Path.GetFileName(file));
+                ActivityLog.Note(HttpContext, $"Deleted all {deleted} village visit(s) saved before" + (byHand > 0 ? $" ({byHand} of them added in the app)" : ""));
+                ActivityLog.Note(HttpContext, $"Imported {result.Imported} from the file" +
+                                              (result.Duplicates > 0 ? $", {result.Duplicates} twice in the file (saved once)" : "") +
+                                              (result.Skipped > 0 ? $", {result.Skipped} row(s) skipped (blank or unreadable dates)" : ""));
+                ActivityLog.Note(HttpContext, "Backup of the old visits: " + backupPath);
+
+                var sb = new System.Text.StringBuilder($"Replaced: deleted {deleted} old village visit(s), imported {result.Imported} from the file.");
+                if (result.Duplicates > 0) sb.Append($" {result.Duplicates} row(s) were in the file twice and were saved once.");
+                if (result.Skipped > 0) sb.Append($" Skipped: {result.Skipped} row(s) with blank or unreadable dates.");
+                if (result.UnknownEmployees.Count > 0)
+                    sb.Append($" {result.UnknownEmployees.Count} card number(s) are not in Employee Master yet (saved, shown once synced): " +
+                              string.Join(", ", result.UnknownEmployees.Take(12)) + (result.UnknownEmployees.Count > 12 ? ", ..." : ""));
+                sb.Append($" The old visits were saved first to {backupPath}");
+                TempData["Msg"] = sb.ToString();
+            }
+            catch (Exception ex)
+            {
+                TempData["Err"] = "Nothing was changed - the old village visits are all still there. " + ex.Message;
+                backupName = null;
+            }
+            finally { UploadStash.Delete(token); }
+
+            string url = string.IsNullOrWhiteSpace(code) ? "/Leaves" : "/Leaves/" + Uri.EscapeDataString(code);
+            return LocalRedirect(backupName == null ? url : url + "?backup=" + backupName + "#import");
+        }
+
+        /// <summary>Admins only (AccessFilter): the backup that "Replace all" wrote.</summary>
+        public IActionResult OnGetBackup(string name)
+        {
+            string path = name != null && BackupRx.IsMatch(name) ? Path.Combine(BackupFolder, name) : null;
+            if (path == null || !System.IO.File.Exists(path)) { TempData["Err"] = "That backup file was not found."; return LocalRedirect("/Leaves"); }
+            ActivityLog.Note(HttpContext, name);
+            return PhysicalFile(path, "text/csv", name);
         }
     }
 }

@@ -52,7 +52,13 @@ Every screen of the desktop app.
 - **Village Visit / Leaves:**
   - Add a visit and enter the return date later.
   - Delete a visit.
-  - CSV import with a preview before anything is saved.
+  - CSV import with a preview before anything is saved. After the preview you choose:
+    - **Add new visits:** visits that are already saved stay as they are, and are not updated.
+    - **Replace all** (admins only): deletes every saved village visit and saves the file's visits instead, in one
+      step, so when the latest sheet has new return dates they are all up to date. The old visits are first saved to
+      `Backups\VillageVisits-before-replace-<date>-<time>.csv` next to `ArisHRMS.db`, with a download link on the
+      page; importing that file with **Replace all** puts them back. If anything goes wrong, nothing changes.
+      The informed / without-informing leave marks are not touched.
 - **Document Manager:**
   - Upload a file, or a photo straight from the phone camera.
   - Open / download and delete.

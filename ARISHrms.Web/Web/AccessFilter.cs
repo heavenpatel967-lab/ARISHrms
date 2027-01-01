@@ -188,7 +188,9 @@ namespace ARISHrms.Web
                 .Post("Return", "visits.edit", "Saved return date")
                 .Post("Delete", "visits.delete", "Deleted village visit")
                 .Post("Upload", "visits.import", "Checked village visits CSV")
-                .Post("Import", "visits.import", "Imported village visits CSV"),
+                .Post("Import", "visits.import", "Imported village visits CSV")
+                .Post("Replace", Admin, "Replaced all village visits from CSV")
+                .Get("Backup", "Downloaded village visits backup", Admin),
             ["/LeaveMarks"] = P("Village Visit / Leaves", "leaves")
                 .Post("Set", "leavemarks.edit", "Marked leave")
                 .Post("Remove", "leavemarks.edit", "Removed leave date")
