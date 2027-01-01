@@ -12,6 +12,9 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>ARISHrms.Web</RootNamespace>
     <AssemblyName>ARISHrms.Web</AssemblyName>
+    <!-- Fixed here on purpose: MSBuild also reads environment variables as settings, and an older
+         update-from-github.cmd sets VERSION=<commit>, which is not a valid version and stops the build. -->
+    <Version>1.0.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
