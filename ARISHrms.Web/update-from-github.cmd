@@ -11,17 +11,20 @@ rem    (for example D:\salary\ARISHrmsWeb), right-click it and choose
 rem    "Run as administrator". Nothing else needs to be installed.
 rem
 rem  What it does:
-rem    1. downloads the newest code from GitHub (branch master)
+rem    1. downloads the newest code from GitHub (branch master); if that has a newer
+rem       copy of this script, it switches to that copy first
 rem    2. gets the .NET 10 SDK (downloaded the first time, kept for next time)
-rem    3. builds the program
-rem    4. stops ARIS HRMS Web
-rem    5. backs up ArisHRMS.db and the current program
-rem    6. copies the new files - appsettings.json and the keys folder stay as they are
-rem    7. starts ARIS HRMS Web and checks that it answers;
+rem    3. gets the packages the program uses from nuget.org
+rem    4. builds the program
+rem    5. stops ARIS HRMS Web
+rem    6. backs up ArisHRMS.db and the current program
+rem    7. copies the new files - appsettings.json and the keys folder stay as they are
+rem    8. starts ARIS HRMS Web and checks that it answers;
 rem       if it doesn't, it puts the previous version back
 rem
 rem  Everything it downloads, builds and backs up goes into the folder
 rem  next to this one with "-update" added, e.g. D:\salary\ARISHrmsWeb-update.
+rem  The build uses its own NuGet.Config, package and temp folders there.
 rem  The desktop app is not touched.
 rem
 rem  Another branch:   update-from-github.cmd my-branch
@@ -41,7 +44,7 @@ set "CURL=%SystemRoot%\System32\curl.exe"
 set "TAR=%SystemRoot%\System32\tar.exe"
 set "RESULT=1"
 set "STAMP=backup"
-set "VERSION="
+set "ARIS_COMMIT="
 rem never copied into, or back over, the program folder: settings, sign-in keys, this file, and data in case
 rem the database or the documents live in the same folder
 set "KEEP_FILES=appsettings.json update-from-github.cmd *.db *.db-wal *.db-shm *.db-journal SETUP-CODE.txt STARTUP-ERROR.txt"
@@ -69,8 +72,8 @@ if not exist "%WORK%" goto NO_WORK
 rem one update at a time (a mark left by a window that was closed half-way is ignored after 2 hours)
 if exist "%WORK%\running" powershell -NoProfile -Command "$d = Join-Path $env:WORK 'running'; if ((Get-Item -LiteralPath $d).CreationTime -lt (Get-Date).AddHours(-2)) { Remove-Item -LiteralPath $d -Recurse -Force }"
 2>nul mkdir "%WORK%\running" || goto ALREADY_RUNNING
-if exist "%LOG%" move /y "%LOG%" "%WORK%\update-log-previous.txt" >nul
-> "%LOG%" echo ARIS HRMS Web update - %DATE% %TIME% - branch %BRANCH% - %INSTALL_DIR%
+if not defined ARIS_SELF_UPDATED if exist "%LOG%" move /y "%LOG%" "%WORK%\update-log-previous.txt" >nul
+>> "%LOG%" echo ARIS HRMS Web update - %DATE% %TIME% - branch %BRANCH% - %INSTALL_DIR%
 rem a newer copy of this file that an earlier, stopped run left behind is not used
 if exist "%INSTALL_DIR%\update-from-github.cmd.new" del /q "%INSTALL_DIR%\update-from-github.cmd.new"
 
@@ -90,7 +93,7 @@ if "%DBPATH%"=="" goto NO_DB
 if not exist "%DBPATH%" goto NO_DB
 
 rem ---- 1. download the code ----
-call :say [1/7] Downloading the newest code from GitHub - branch %BRANCH% ...
+call :say [1/8] Downloading the newest code from GitHub - branch %BRANCH% ...
 if exist "%WORK%\source" rmdir /s /q "%WORK%\source"
 if exist "%WORK%\source" goto CLEAN_FAILED
 if exist "%WORK%\source.zip" del /q "%WORK%\source.zip"
@@ -100,39 +103,151 @@ mkdir "%WORK%\source"
 "%TAR%" -xf "%WORK%\source.zip" -C "%WORK%\source" >> "%LOG%" 2>&1
 if errorlevel 1 goto UNZIP_FAILED
 set "SRC="
-for /d %%D in ("%WORK%\source\*") do (set "SRC=%%D" & set "VERSION=%%~nxD")
+for /d %%D in ("%WORK%\source\*") do (set "SRC=%%D" & set "ARIS_COMMIT=%%~nxD")
 if "%SRC%"=="" goto UNZIP_FAILED
 if not exist "%SRC%\ARISHrms.Web\ARISHrms.Web.csproj" goto UNZIP_FAILED
-rem GitHub names the folder owner-repo-commit: keep just the commit
-set "VERSION=%VERSION:heavenpatel967-lab-ARISHrms-=%"
-call :say Version: %VERSION%
+rem GitHub names the folder owner-repo-commit: keep just the commit. (Not in a variable called VERSION:
+rem .NET reads every environment variable as a build setting, and Version=dfb2bf3 breaks the build.)
+set "ARIS_COMMIT=%ARIS_COMMIT:heavenpatel967-lab-ARISHrms-=%"
+call :say Version: %ARIS_COMMIT%
 
-rem ---- 2. the .NET 10 SDK, kept in the work folder ----
-call :say [2/7] Getting the .NET 10 SDK - the first time this downloads about 300 MB ...
-"%CURL%" -fsSL --retry 3 --connect-timeout 30 --max-time 300 -o "%WORK%\dotnet-install.ps1" "https://dot.net/v1/dotnet-install.ps1" >> "%LOG%" 2>&1
-if errorlevel 1 goto SDK_READY
-powershell -NoProfile -ExecutionPolicy Bypass -File "%WORK%\dotnet-install.ps1" -Channel 10.0 -InstallDir "%WORK%\dotnet" -NoPath >> "%LOG%" 2>&1
-if errorlevel 1 goto SDK_READY
-rem keep only the newest SDK and runtimes, so the folder doesn't grow with every monthly .NET patch
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$r = Join-Path $env:WORK 'dotnet'; $dirs = @(Join-Path $r 'sdk') + @(Get-ChildItem -LiteralPath (Join-Path $r 'shared') -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }); foreach ($d in $dirs) { if (Test-Path -LiteralPath $d) { Get-ChildItem -LiteralPath $d -Directory | Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } | Sort-Object { [version]$_.Name } -Descending | Select-Object -Skip 1 | Remove-Item -Recurse -Force } }" >> "%LOG%" 2>&1
-:SDK_READY
-set "DOTNET=%WORK%\dotnet\dotnet.exe"
-if not exist "%DOTNET%" goto SDK_FAILED
+rem ---- the code comes with the newest copy of this script: switch to it first, so fixes to the
+rem      script arrive by themselves, also when a build fails ----
+if defined ARIS_SELF_UPDATED goto SCRIPT_CURRENT
+if not exist "%SRC%\ARISHrms.Web\update-from-github.cmd" goto SCRIPT_CURRENT
+fc /b "%SRC%\ARISHrms.Web\update-from-github.cmd" "%~f0" >nul 2>&1
+if not errorlevel 1 goto SCRIPT_CURRENT
+call :say The code comes with a different copy of this update script - switching to that copy ...
+copy /y "%SRC%\ARISHrms.Web\update-from-github.cmd" "%INSTALL_DIR%\update-from-github.cmd.new" >nul
+if errorlevel 1 goto SCRIPT_CURRENT
+if exist "%WORK%\running" rmdir "%WORK%\running"
+set "ARIS_SELF_UPDATED=1"
+rem one block: Windows has read all of it before the file is replaced, then the new copy runs from the start
+(move /y "%INSTALL_DIR%\update-from-github.cmd.new" "%~f0" >nul & call "%~f0" %* & exit /b)
+:SCRIPT_CURRENT
 
-rem ---- 3. build ----
-call :say [3/7] Building the program - a few minutes the first time ...
-set "DOTNET_ROOT=%WORK%\dotnet"
+rem ---- the build gets its own settings, package and temp folders inside the work folder, so nothing in
+rem      this PC's own .NET / NuGet settings (or a full C: drive) can get in the way ----
+set "NUGET_CFG=%WORK%\NuGet.Config"
+set "NUGET_PACKAGES=%WORK%\nuget-packages"
+set "NUGET_HTTP_CACHE_PATH=%WORK%\nuget-cache"
+set "NUGET_SCRATCH=%WORK%\nuget-scratch"
+set "NUGET_PLUGINS_CACHE_PATH=%WORK%\nuget-plugins"
 set "DOTNET_CLI_TELEMETRY_OPTOUT=1"
 set "DOTNET_NOLOGO=1"
-set "DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1"
+set "DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=false"
+set "DOTNET_GENERATE_ASPNET_CERTIFICATE=false"
+set "DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK=true"
+set "MSBuildSDKsPath="
+set "MSBuildExtensionsPath="
+set "MSBUILD_EXE_PATH="
+rem .NET reads every environment variable as a build setting: some PCs (e.g. HP laptops) set PLATFORM, for example
+for %%V in (Version VersionPrefix VersionSuffix PackageVersion AssemblyVersion FileVersion InformationalVersion Platform Configuration TargetFramework TargetFrameworks RuntimeIdentifier OutputPath OutDir BaseOutputPath BaseIntermediateOutputPath IntermediateOutputPath) do set "%%V="
+set "ORIG_TEMP=%TEMP%"
+set "ORIG_TMP=%TMP%"
+if exist "%WORK%\temp" rmdir /s /q "%WORK%\temp"
+if not exist "%WORK%\temp" mkdir "%WORK%\temp"
+set "TEMP=%WORK%\temp"
+set "TMP=%WORK%\temp"
+rem only nuget.org, nothing from this PC's NuGet settings
+(
+echo ^<?xml version="1.0" encoding="utf-8"?^>
+echo ^<configuration^>
+echo   ^<packageSources^>
+echo     ^<clear /^>
+echo     ^<add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" /^>
+echo   ^</packageSources^>
+echo   ^<fallbackPackageFolders^>
+echo     ^<clear /^>
+echo   ^</fallbackPackageFolders^>
+echo ^</configuration^>
+) > "%NUGET_CFG%"
+
+rem ---- 2. the .NET 10 SDK, kept in the work folder ----
+call :say [2/8] Getting the .NET 10 SDK - the first time this downloads about 300 MB ...
+set "DOTNET_DIR=%WORK%\dotnet"
+set "DOTNET_ROOT=%DOTNET_DIR%"
+set "DOTNET=%DOTNET_DIR%\dotnet.exe"
+set "SDK_OK=%DOTNET_DIR%\aris-sdk-complete.txt"
+rem the mark is written only when an install finished: without it the folder may be half written
+rem (for example when the window was closed during the download), so it is downloaded again
+if not exist "%DOTNET_DIR%" goto SDK_GET
+if exist "%SDK_OK%" goto SDK_GET
+call :say The .NET SDK from an earlier run may be incomplete - downloading it again.
+rmdir /s /q "%DOTNET_DIR%"
+if exist "%DOTNET_DIR%" goto CLEAN_FAILED
+:SDK_GET
+"%CURL%" -fsSL --retry 3 --connect-timeout 30 --max-time 300 -o "%WORK%\dotnet-install.ps1" "https://dot.net/v1/dotnet-install.ps1" >> "%LOG%" 2>&1
+if errorlevel 1 goto SDK_NO_INSTALLER
+set "SDK_WAS_OK="
+if exist "%SDK_OK%" set "SDK_WAS_OK=1"
+call :sdk_folders > "%WORK%\sdk-before.txt"
+if exist "%SDK_OK%" del /q "%SDK_OK%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%WORK%\dotnet-install.ps1" -Channel 10.0 -InstallDir "%DOTNET_DIR%" -NoPath >> "%LOG%" 2>&1
+if errorlevel 1 goto SDK_INSTALL_FAILED
+if not exist "%DOTNET%" goto SDK_INSTALL_FAILED
+> "%SDK_OK%" echo installed %DATE% %TIME%
+rem keep only the newest SDK and runtimes, so the folder doesn't grow with every monthly .NET patch
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$r = Join-Path $env:WORK 'dotnet'; $dirs = @(Join-Path $r 'sdk') + @(Get-ChildItem -LiteralPath (Join-Path $r 'shared') -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }); foreach ($d in $dirs) { if (Test-Path -LiteralPath $d) { Get-ChildItem -LiteralPath $d -Directory | Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } | Sort-Object { [version]$_.Name } -Descending | Select-Object -Skip 1 | Remove-Item -Recurse -Force } }" >> "%LOG%" 2>&1
+goto SDK_READY
+:SDK_NO_INSTALLER
+rem the installer could not be downloaded: the SDK from last time is fine if that install finished
+if exist "%SDK_OK%" goto SDK_READY
+goto SDK_FAILED
+:SDK_INSTALL_FAILED
+rem nothing new was unpacked (e.g. the check for a newer version failed): the SDK from last time is still fine
+if not defined SDK_WAS_OK goto SDK_REMOVE
+call :sdk_folders > "%WORK%\sdk-after.txt"
+fc "%WORK%\sdk-before.txt" "%WORK%\sdk-after.txt" >nul 2>&1
+if errorlevel 1 goto SDK_REMOVE
+call :say Could not check for a newer .NET SDK - using the one from last time.
+> "%SDK_OK%" echo kept %DATE% %TIME%
+goto SDK_READY
+:SDK_REMOVE
+rem the folder may be half written now: remove it, the next run downloads it again
+if exist "%DOTNET_DIR%" rmdir /s /q "%DOTNET_DIR%"
+goto SDK_FAILED
+:SDK_READY
+if not exist "%DOTNET%" goto SDK_FAILED
+>> "%LOG%" echo ---- dotnet --info ----
+"%DOTNET%" --info >> "%LOG%" 2>&1
+set "NUGET_ORG=000"
+for /f %%C in ('%CURL% -s -o nul -w "%%{http_code}" --max-time 30 "https://api.nuget.org/v3/index.json"') do set "NUGET_ORG=%%C"
+>> "%LOG%" echo nuget.org answers: %NUGET_ORG% (200 = OK)
+
+rem ---- 3. the packages the program uses, from nuget.org ----
+call :say [3/8] Getting the packages the program uses ...
+set "CSPROJ=%SRC%\ARISHrms.Web\ARISHrms.Web.csproj"
+if exist "%WORK%\restore-details.txt" del /q "%WORK%\restore-details.txt"
+rem settings for the package step and the build; the second try adds NuGet's older, long-used way of working
+set "BUILD_PROPS=-p:NuGetAudit=false"
+"%DOTNET%" restore "%CSPROJ%" -r win-x64 -p:SelfContained=true -p:Configuration=Release %BUILD_PROPS% --configfile "%NUGET_CFG%" --disable-build-servers -v:n >> "%LOG%" 2>&1
+if not errorlevel 1 goto RESTORED
+call :say The first try failed - trying once more with other settings. Details go to restore-details.txt ...
+set "BUILD_PROPS=-p:NuGetAudit=false -p:RestoreUseLegacyDependencyResolver=true -p:RestoreEnablePackagePruning=false"
+"%DOTNET%" restore "%CSPROJ%" -r win-x64 -p:SelfContained=true -p:Configuration=Release %BUILD_PROPS% --configfile "%NUGET_CFG%" --force --disable-parallel --disable-build-servers -v:d > "%WORK%\restore-details.txt" 2>&1
+if not errorlevel 1 goto RESTORED
+>> "%LOG%" echo ---- the lines of restore-details.txt that say what went wrong ----
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -LiteralPath (Join-Path $env:WORK 'restore-details.txt') | Where-Object { $_ -match '(error|warning) (NU|MSB|NETSDK)\d|Exception|Unable to|Failed to|denied|NotFound http|Restored ' -and $_ -notmatch 'Task Parameter|Property reassignment' } | Select-Object -Last 60" >> "%LOG%" 2>&1
+>> "%LOG%" echo ---- the end of restore-details.txt ----
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -LiteralPath (Join-Path $env:WORK 'restore-details.txt') -Tail 30" >> "%LOG%" 2>&1
+call :show_assets_errors
+goto RESTORE_FAILED
+:RESTORED
+>> "%LOG%" echo Packages OK. Settings: %BUILD_PROPS%
+
+rem ---- 4. build ----
+call :say [4/8] Building the program - a few minutes the first time ...
 if exist "%WORK%\publish-web" rmdir /s /q "%WORK%\publish-web"
 if exist "%WORK%\publish-web" goto CLEAN_FAILED
-"%DOTNET%" publish "%SRC%\ARISHrms.Web\ARISHrms.Web.csproj" -c Release -r win-x64 --self-contained true -o "%WORK%\publish-web" >> "%LOG%" 2>&1
+"%DOTNET%" publish "%CSPROJ%" -c Release -r win-x64 --self-contained true %BUILD_PROPS% "-p:RestoreConfigFile=%NUGET_CFG%" --disable-build-servers -o "%WORK%\publish-web" >> "%LOG%" 2>&1
 set "BUILD_RC=%ERRORLEVEL%"
 rem the SDK's helper processes would otherwise keep files in the work folder locked
 "%DOTNET%" build-server shutdown >> "%LOG%" 2>&1
 if not "%BUILD_RC%"=="0" goto BUILD_FAILED
 if not exist "%WORK%\publish-web\ARISHrms.Web.exe" goto BUILD_FAILED
+set "TEMP=%ORIG_TEMP%"
+set "TMP=%ORIG_TMP%"
 
 rem ---- the desktop app writes to the same database: ask to close it, so the backup is complete ----
 tasklist /fi "IMAGENAME eq ARISHrms.exe" 2>nul | find /i "ARISHrms.exe" >nul
@@ -141,12 +256,12 @@ call :say The ARIS HRMS desktop app is open on this PC. Please close it, so the 
 if not defined ARIS_UNATTENDED pause
 
 :STOP_WEB
-rem ---- 4. stop the running program (from here on phones can't use it until step 7) ----
-call :say [4/7] Stopping ARIS HRMS Web ...
+rem ---- 5. stop the running program (from here on phones can't use it until step 8) ----
+call :say [5/8] Stopping ARIS HRMS Web ...
 call :stop_service
 
-rem ---- 5. backups ----
-call :say [5/7] Backing up the database and the current program ...
+rem ---- 6. backups ----
+call :say [6/8] Backing up the database and the current program ...
 for /f "usebackq delims=" %%T in (`powershell -NoProfile -Command "Get-Date -Format yyyyMMdd-HHmmss"`) do set "STAMP=%%T"
 if not exist "%WORK%\backups" mkdir "%WORK%\backups"
 copy /y "%DBPATH%" "%WORK%\backups\ArisHRMS-%STAMP%.db" >> "%LOG%" 2>&1
@@ -158,18 +273,13 @@ if errorlevel 8 goto BACKUP_FAILED
 rem keep the 10 newest database backups
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-ChildItem -LiteralPath (Join-Path $env:WORK 'backups') -Filter 'ArisHRMS-*' -File | Where-Object { $_.Name.Length -ge 24 } | Group-Object { $_.Name.Substring(9, 15) } | Sort-Object Name -Descending | Select-Object -Skip 10 | ForEach-Object { $_.Group | Remove-Item -Force }" >> "%LOG%" 2>&1
 
-rem ---- 6. copy the new files: appsettings.json, the keys folder, this file and any data stay as they are ----
-call :say [6/7] Copying the new program files ...
+rem ---- 7. copy the new files: appsettings.json, the keys folder, this file and any data stay as they are ----
+call :say [7/8] Copying the new program files ...
 robocopy "%WORK%\publish-web" "%INSTALL_DIR%" /E /XF %KEEP_FILES% /XD %KEEP_DIRS% /R:3 /W:2 /NFL /NDL /NJH /NP >> "%LOG%" 2>&1
 if errorlevel 8 goto COPY_FAILED
-rem a newer copy of this file replaces it at the very end
-if not exist "%WORK%\publish-web\update-from-github.cmd" goto START_NEW
-fc /b "%WORK%\publish-web\update-from-github.cmd" "%~f0" >nul 2>&1
-if errorlevel 1 copy /y "%WORK%\publish-web\update-from-github.cmd" "%INSTALL_DIR%\update-from-github.cmd.new" >nul
 
-:START_NEW
-rem ---- 7. start it and check that it answers ----
-call :say [7/7] Starting ARIS HRMS Web and checking that it answers ...
+rem ---- 8. start it and check that it answers ----
+call :say [8/8] Starting ARIS HRMS Web and checking that it answers ...
 call :start_service
 call :health
 if "%HEALTHY%"=="1" goto SUCCESS
@@ -178,8 +288,8 @@ goto ROLLBACK
 
 :SUCCESS
 set "RESULT=0"
-> "%INSTALL_DIR%\VERSION.txt" echo %VERSION% - branch %BRANCH% - installed %DATE% %TIME%
-call :say Done. ARIS HRMS Web is running the new version: %VERSION%
+> "%INSTALL_DIR%\VERSION.txt" echo %ARIS_COMMIT% - branch %BRANCH% - installed %DATE% %TIME%
+call :say Done. ARIS HRMS Web is running the new version: %ARIS_COMMIT%
 call :say Database backup: %WORK%\backups\ArisHRMS-%STAMP%.db
 call :say Previous program: %WORK%\previous
 if not defined ARIS_UNATTENDED start "" "%OPEN_URL%"
@@ -252,10 +362,17 @@ call :say ERROR: could not get the .NET 10 SDK. Check the internet connection an
 call :show_log_tail
 goto NOTHING_CHANGED
 
+:RESTORE_FAILED
+call :say ERROR: getting the packages the program uses failed. The last lines of the log:
+call :show_log_tail
+call :say If it keeps failing, send update-log.txt from %WORK%
+goto NOTHING_CHANGED
+
 :BUILD_FAILED
+call :show_assets_errors
 call :say ERROR: the build failed. The last lines of the log:
 call :show_log_tail
-call :say If this keeps happening, delete the folder %WORK%\dotnet and run this again.
+call :say If it keeps failing, send update-log.txt from %WORK%
 goto NOTHING_CHANGED
 
 :NOTHING_CHANGED
@@ -271,16 +388,11 @@ goto FINISH
 call :say ERROR: copying the new files failed.
 goto ROLLBACK
 
-rem ---- the end: a newer copy of this file replaces it inside one block, so Windows doesn't read the changed file ----
+rem ---- the end ----
 :FINISH
 if exist "%WORK%\running" rmdir "%WORK%\running"
 echo.
 echo  Full details: %LOG%
-if exist "%INSTALL_DIR%\update-from-github.cmd.new" (
-    move /y "%INSTALL_DIR%\update-from-github.cmd.new" "%~f0" >nul
-    if not defined ARIS_UNATTENDED pause
-    exit /b %RESULT%
-)
 if not defined ARIS_UNATTENDED pause
 exit /b %RESULT%
 
@@ -352,6 +464,17 @@ if %TRIES% geq 30 exit /b 0
 call :sleep 2
 set /a TRIES+=1
 goto HEALTH_WAIT
+
+rem the SDK folders that are there now (to see whether an install unpacked anything)
+:sdk_folders
+for %%S in (sdk host\fxr shared\Microsoft.NETCore.App shared\Microsoft.AspNetCore.App shared\Microsoft.WindowsDesktop.App) do if exist "%DOTNET_DIR%\%%S" dir /b /ad "%DOTNET_DIR%\%%S"
+exit /b 0
+
+rem some NuGet errors are only written into project.assets.json, not shown: copy them into the log
+:show_assets_errors
+>> "%LOG%" echo ---- errors NuGet wrote into project.assets.json ----
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$f = Join-Path $env:SRC 'ARISHrms.Web\obj\project.assets.json'; if (Test-Path -LiteralPath $f) { Select-String -LiteralPath $f -Pattern '^\s*.(code|level|message).\s*:' | ForEach-Object { $_.Line.Trim() } } else { 'project.assets.json was not written' }" >> "%LOG%" 2>&1
+exit /b 0
 
 rem the last lines of the log, for errors
 :show_log_tail

@@ -165,8 +165,10 @@ GitHub, builds it and installs it. No Git, Visual Studio or .NET needs to be ins
 1. **The first time only, get the file.** Open
    https://github.com/heavenpatel967-lab/ARISHrms/blob/master/ARISHrms.Web/update-from-github.cmd ,
    click **Download raw file** (the download arrow above the code), and save it in the program folder,
-   next to `ARISHrms.Web.exe` (for example `D:\salary\ARISHrmsWeb`). Later updates bring the newest copy of this
-   file with them.
+   next to `ARISHrms.Web.exe` (for example `D:\salary\ARISHrmsWeb`). After that, every run first checks GitHub
+   for a newer copy of this file and switches to it by itself.
+   Copies downloaded before January 2027 stopped with "the build failed" and can't fix themselves: download the
+   file once more, the same way, and replace the old one.
 2. **Right-click `update-from-github.cmd` → Run as administrator.** If Windows shows "Windows protected your PC",
    click **More info → Run anyway**. This is only needed the first time.
 3. **Wait** until it says **Done**. The first run takes 5-15 minutes, because it downloads the .NET 10 SDK
@@ -181,7 +183,11 @@ such a folder.
 What it does, in this order:
 
 - **Get the code:** downloads the code of the `master` branch. Merge a pull request on GitHub first, then run it.
-- **Build:** builds the program, the same way as `dotnet publish` in section 1.
+  If the code has a newer copy of `update-from-github.cmd`, it switches to that copy first.
+- **Get the .NET 10 SDK and the packages:** the SDK is kept for next time. If an earlier download didn't finish,
+  it downloads the SDK again. The packages come only from nuget.org.
+- **Build:** builds the program, the same way as `dotnet publish` in section 1. The build uses its own settings,
+  package and temp folders in the work folder, so this PC's own .NET or NuGet settings can't get in the way.
 - **Stop and back up:** stops ARIS HRMS Web, then backs up `ArisHRMS.db` (the 10 newest backups are kept) and the
   current program.
 - **Copy:** copies the new files. `appsettings.json` and the `keys` folder stay as they are.
@@ -189,8 +195,8 @@ What it does, in this order:
   page answers. If it doesn't, it puts the previous version back and starts that.
 
 Everything it downloads, builds and backs up goes into a folder next to the program folder, with `-update` added
-to the name, for example `D:\salary\ARISHrmsWeb-update`. That folder needs about 2 GB of free space. If something
-goes wrong, the details are in `update-log.txt` there. It needs internet and Windows 10 (1803 or newer) or 11.
+to the name, for example `D:\salary\ARISHrmsWeb-update`. That folder needs about 3 GB of free space. If something
+goes wrong, the details are in `update-log.txt` there (and, if getting the packages failed, in `restore-details.txt`). It needs internet and Windows 10 (1803 or newer) or 11.
 It does not touch the desktop app.
 
 Another branch, for testing: `update-from-github.cmd branch-name`.
