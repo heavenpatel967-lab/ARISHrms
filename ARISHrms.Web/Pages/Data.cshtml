@@ -45,7 +45,7 @@
                         <div class="flash err" style="background:#FEF3C7;color:#92400E">
                             @Model.Stale.Count employee(s) already in this app are NOT in these files:
                             @string.Join(", ", Model.Stale.Take(12))@(Model.Stale.Count > 12 ? ", ..." : "")
-                            <br />Employees that have village visits, documents, advance ticks or remarks are always kept.
+                            <br />Employees that have village visits, documents, advance ticks, remarks or late entries are always kept.
                         </div>
                         <div class="row">
                             <button class="btn green" type="submit" name="mode" value="keep">Keep them, only add / update</button>

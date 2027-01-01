@@ -321,6 +321,8 @@ namespace ARISHrms.Web
         public string TakenText { get; set; } = "";
         public string LastAdvance { get; set; } = "";
         public TrackRecordData Track { get; set; } = new TrackRecordData();
+        public List<LateEntry> Late { get; set; } = new List<LateEntry>();
+        public string LateError { get; set; }
 
         public string DepartmentLine
         {
@@ -359,6 +361,8 @@ namespace ARISHrms.Web
             }
 
             d.Track = TrackRecordData.For(e.EmpCode);
+            try { d.Late = LateEntryStore.ForEmployee(e.EmpCode); }
+            catch (Exception ex) { d.LateError = "Could not read the late entries: " + ex.Message; }
             return d;
         }
 
@@ -375,7 +379,7 @@ namespace ARISHrms.Web
                 Status = AppData.StatusText(Emp)
             };
             return ReportBuilders.EmployeeSummary(header, Financials, FinancialNote, Ticks, Track.Remarks, Track.Visits,
-                Track.Leave, DateTime.Today, Track.Leaves);
+                Track.Leave, DateTime.Today, Track.Leaves, Late);
         }
     }
 }

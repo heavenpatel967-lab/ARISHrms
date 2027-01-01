@@ -43,6 +43,12 @@ Every screen of the desktop app.
 - **Monthly attendance summary:** present, week offs, absent, OT, late, early out, missing punch, day by day.
   You can change the week-off day and the OT rounding. Excel export and Print / PDF.
 - **Late / Absent / History** from MONDATA.DBF, each with Excel export.
+- **Late coming (entered by hand):** each time someone comes late, enter the date, the time they came and a remark.
+  - One list per day (with ‹ Prev / Next ›) and one list per employee, each with Excel export.
+  - The 360 profile and the 360 report / PDF show a green **Never late**, or a red **Late N times** as soon as there
+    is one entry, with the entries.
+  - Access: *Late coming* to see it, *Add late entries* and *Delete late entries* to change it. Other users get
+    it only after an admin ticks it for them in Web users.
 - **Village Visit / Leaves:**
   - Add a visit and enter the return date later.
   - Delete a visit.

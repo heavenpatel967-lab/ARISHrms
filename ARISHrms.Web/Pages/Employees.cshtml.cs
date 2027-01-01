@@ -39,6 +39,7 @@ namespace ARISHrms.Web.Pages
             "leaves" => "Pick an employee - Village Visit / Leaves",
             "documents" => "Pick an employee - Documents",
             "history" => "Pick an employee - Attendance history",
+            "late" => "Pick an employee - Late coming",
             _ => "Employee Master"
         };
 
@@ -116,6 +117,7 @@ namespace ARISHrms.Web.Pages
                 "leaves" => "/Leaves/" + code,
                 "documents" => "/Documents/" + code,
                 "history" => "/Reports?tab=history&code=" + code,
+                "late" => "/Late/" + code,
                 _ => "/Employee/" + code
             };
         }

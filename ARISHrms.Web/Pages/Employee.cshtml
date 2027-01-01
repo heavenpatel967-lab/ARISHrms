@@ -79,6 +79,10 @@
     {
         <a class="tile" href="/Documents/@ec"><div class="ti" style="background:#DB2777">@Icons.Get("file", 24)</div>Documents</a>
     }
+    @if (Access.Can(User, "late"))
+    {
+        <a class="tile" href="/Late/@ec"><div class="ti" style="background:#BE123C">@Icons.Get("alert", 24)</div>Late coming</a>
+    }
     @* the 360 report shows loan and advance figures *@
     @if (seesAdvances && seesLoans)
     {
@@ -155,6 +159,39 @@
             }
         </table>
     </div>
+</div>
+
+<div class="card" id="late">
+    <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">Late coming</h2>
+        <span class="verdict" style="background:@Ui.Color(LateEntryStore.BadgeColor(d.Late))">@LateEntryStore.BadgeText(d.Late)</span>
+    </div>
+    @if (d.LateError != null)
+    {
+        <div class="flash err" style="margin-top:8px">@d.LateError</div>
+    }
+    @if (d.Late.Count > 0)
+    {
+        <div class="scroll" style="margin-top:8px">
+            <table class="t stack">
+                <tr><th>Date</th><th>Came at</th><th>Remark</th></tr>
+                @foreach (var x in d.Late)
+                {
+                    <tr>
+                        <td style="white-space:nowrap">@x.DateDisplay</td>
+                        <td style="color:#DC2626;font-weight:700">@x.LateTime</td>
+                        <td>@x.Text</td>
+                    </tr>
+                }
+            </table>
+        </div>
+    }
+    @if (Access.Can(User, "late"))
+    {
+        <div class="row" style="margin-top:8px">
+            <a class="btn small light" href="/Late/@ec">@(Access.Can(User, "late.add") ? "Add a late entry" : "All late entries")</a>
+        </div>
+    }
 </div>
 
 <partial name="_TrackRecord" model="tr" />

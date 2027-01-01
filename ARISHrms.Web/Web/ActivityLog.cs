@@ -43,6 +43,7 @@ namespace ARISHrms.Web
         public const string NoChange = "No change";
         public const string SignInScreen = "Sign-in";
         public const string AddedRemark = "Added remark";
+        public const string AddedLate = "Added late entry";
 
         private const string ItemKey = "aris.activity";
 
@@ -315,17 +316,22 @@ namespace ARISHrms.Web
         }
 
         /// <summary>Who added each remark on the web (remarks added on the PC, or before this log existed, are missing).</summary>
-        public static Dictionary<int, ActivityEntry> RemarkAuthors(IEnumerable<int> remarkIds)
+        public static Dictionary<int, ActivityEntry> RemarkAuthors(IEnumerable<int> remarkIds) => AddedBy("remark", AddedRemark, remarkIds);
+
+        /// <summary>Who added each late entry.</summary>
+        public static Dictionary<int, ActivityEntry> LateAuthors(IEnumerable<int> lateIds) => AddedBy("late", AddedLate, lateIds);
+
+        private static Dictionary<int, ActivityEntry> AddedBy(string recordType, string action, IEnumerable<int> recordIds)
         {
-            var ids = (remarkIds ?? Enumerable.Empty<int>()).Distinct().ToList();
+            var ids = (recordIds ?? Enumerable.Empty<int>()).Distinct().ToList();
             var result = new Dictionary<int, ActivityEntry>();
             if (ids.Count == 0) return result;
             try
             {
                 using var c = Open();
                 foreach (var e in c.Query<ActivityEntry>(
-                    "SELECT * FROM WebActivity WHERE RecordType = 'remark' AND Action = @a AND Outcome = 'Done' AND RecordId IN @ids ORDER BY Id",
-                    new { a = AddedRemark, ids }))
+                    "SELECT * FROM WebActivity WHERE RecordType = @t AND Action = @a AND Outcome = 'Done' AND RecordId IN @ids ORDER BY Id",
+                    new { t = recordType, a = action, ids }))
                 {
                     if (e.RecordId.HasValue && !result.ContainsKey(e.RecordId.Value)) result[e.RecordId.Value] = e;
                 }
