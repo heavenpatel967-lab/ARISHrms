@@ -39,6 +39,17 @@ Every screen of the desktop app.
   - Exceptions or all records, with search.
   - Edit selected: the same 8 times for every ticked row, with "keep blank as original".
   - Auto-Fill OUTs, with the audit CSV of the old punches to download.
+  - **Overtime after midnight** stays with the day it started: a punch before 06:00 goes with the day before when it
+    is the end of that day's work, and shows as e.g. `04:01+1` (the next day). It goes with the day before when:
+    - that day has punches until at least 12:00, and all of them fit in the 8 punch columns; and
+    - either the morning has nothing else from 06:00 on, or the day before is missing its out and the morning's
+      own punches are a complete day starting before 11:00 (or the person was still at work at 20:00 or later).
+    Someone who starts at 05:00 (casting) keeps that punch on their own day. This happens on every import, in the
+    web version and the desktop app (same code).
+  - **Process punches again** (for users who may import punches): builds all records again from the punches that are
+    already imported, the same as an import does, without adding a file. Importing the same file again would add its
+    punches twice. Changes from Auto-Fill OUTs and Edit selected are redone from the original punches, so run
+    Auto-Fill OUTs again afterwards.
   - Export final .ddd, as a .zip download or saved into a folder on the PC.
 - **Monthly attendance summary:** present, week offs, absent, OT, late, early out, missing punch, day by day.
   You can change the week-off day and the OT rounding. Excel export and Print / PDF.

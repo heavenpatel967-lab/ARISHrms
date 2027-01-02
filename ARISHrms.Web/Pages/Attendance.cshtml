@@ -67,7 +67,7 @@
     </div>
 }
 
-@if (canAutoFill || seesMonthly || admin || Model.AuditToken != null)
+@if (canAutoFill || canImport || seesMonthly || admin || Model.AuditToken != null)
 {
     <div class="card">
         <h2>Tools</h2>
@@ -77,6 +77,13 @@
                 <form method="post" asp-page-handler="AutoCorrect" class="inline"
                       data-confirm="This will auto-fill missing gaps, round early 'Machine Rush' departures, and process special permission skipped lunches. Proceed?">
                     <button class="btn purple" type="submit">Auto-Fill OUTs</button>
+                </form>
+            }
+            @if (canImport)
+            {
+                <form method="post" asp-page-handler="Reprocess" class="inline"
+                      data-confirm="Build all attendance records again from the punches that are already imported (the same as an import does, without adding a file)? Changes made with Auto-Fill OUTs and Edit selected will be lost - run Auto-Fill OUTs again afterwards.">
+                    <button class="btn grey" type="submit">Process punches again</button>
                 </form>
             }
             @if (seesMonthly)
@@ -235,14 +242,14 @@
                     {
                         <td style="white-space:nowrap">@r.WorkDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)</td>
                     }
-                    <td>@Ui.Hm(r.PunchIn)</td>
-                    <td>@Ui.Hm(r.LunchOut)</td>
-                    <td>@Ui.Hm(r.LunchIn)</td>
-                    <td>@Ui.Hm(r.PunchOut)</td>
-                    <td>@Ui.Hm(r.Punch5)</td>
-                    <td>@Ui.Hm(r.Punch6)</td>
-                    <td>@Ui.Hm(r.Punch7)</td>
-                    <td>@Ui.Hm(r.Punch8)</td>
+                    <td>@Ui.Hm(r.PunchIn, r.WorkDate)</td>
+                    <td>@Ui.Hm(r.LunchOut, r.WorkDate)</td>
+                    <td>@Ui.Hm(r.LunchIn, r.WorkDate)</td>
+                    <td>@Ui.Hm(r.PunchOut, r.WorkDate)</td>
+                    <td>@Ui.Hm(r.Punch5, r.WorkDate)</td>
+                    <td>@Ui.Hm(r.Punch6, r.WorkDate)</td>
+                    <td>@Ui.Hm(r.Punch7, r.WorkDate)</td>
+                    <td>@Ui.Hm(r.Punch8, r.WorkDate)</td>
                     <td style="text-align:center;color:#DC2626">@(r.IsException ? "⚠" : "")</td>
                 </tr>
             }

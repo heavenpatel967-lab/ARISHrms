@@ -65,12 +65,13 @@ namespace ARISHrms.Services
         public string Note { get; set; } = "";
 
         public string DateDisplay => Date.ToString("dd-MM-yyyy  ddd", CultureInfo.InvariantCulture);
-        private string P(int i) => i < Punches.Count ? Punches[i].ToString("HH:mm", CultureInfo.InvariantCulture) : "";
+        // "04:01+1" = after midnight, on the next day (overtime)
+        private string P(int i) => i < Punches.Count ? AttendanceProcessorService.ShowTime(Punches[i], Date) : "";
         public string In => P(0);
         public string LOut => Punches.Count == 2 ? "" : P(1);
         public string LIn => Punches.Count == 2 ? "" : P(2);
         public string Out => Punches.Count == 2 ? P(1) : P(3);
-        public string Extra => Punches.Count > 4 ? string.Join(" ", Punches.Skip(4).Select(p => p.ToString("HH:mm", CultureInfo.InvariantCulture))) : "";
+        public string Extra => Punches.Count > 4 ? string.Join(" ", Punches.Skip(4).Select(p => AttendanceProcessorService.ShowTime(p, Date))) : "";
         public string WorkedDisplay => IsPresent ? MonthlyAttendance.Hm(WorkedMinutes) : "";
         public string LateDisplay => LateMinutes > 0 ? $"{LateMinutes} min" : "";
         public string OtDisplay => OtMinutes > 0 ? MonthlyAttendance.Hm(OtMinutes) : "";

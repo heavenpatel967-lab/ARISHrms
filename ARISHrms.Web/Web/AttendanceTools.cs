@@ -75,10 +75,18 @@ namespace ARISHrms.Web
         // ---------------- 1. import punches (.ddd / .ren) ----------------
 
         /// <summary>Each file is added to the raw punches, then all punches are processed again (desktop: "1. Import").</summary>
-        public static void ImportPunchFiles(IEnumerable<string> paths)
+        public static AttendanceProcessorService.ProcessResult ImportPunchFiles(IEnumerable<string> paths)
         {
             foreach (var p in paths) PunchParserService.ParseAndSaveFile(p);
-            AttendanceProcessorService.ProcessRawPunches();
+            return AttendanceProcessorService.ProcessRawPunches();
+        }
+
+        /// <summary>Attendance records now, and how many of them are exceptions.</summary>
+        public static (int records, int exceptions) CountRecords()
+        {
+            using var c = Open();
+            return (c.ExecuteScalar<int>("SELECT COUNT(*) FROM DailyAttendance"),
+                    c.ExecuteScalar<int>("SELECT COUNT(*) FROM DailyAttendance WHERE IsException = 1"));
         }
 
         /// <summary>.ddd / .ren files in a folder on this PC, newest first.</summary>
@@ -224,9 +232,9 @@ namespace ARISHrms.Web
                 {
                     var maxOutHour = peers.Max(r =>
                     {
-                        if (r.Punch8.HasValue) return r.Punch8.Value.TimeOfDay.TotalHours;
-                        if (r.PunchOut.HasValue) return r.PunchOut.Value.TimeOfDay.TotalHours;
-                        if (r.LunchOut.HasValue && !r.PunchOut.HasValue) return r.LunchOut.Value.TimeOfDay.TotalHours;
+                        if (r.Punch8.HasValue) return r.Punch8.Value.Date == r.WorkDate.Date ? r.Punch8.Value.TimeOfDay.TotalHours : 0;
+                        if (r.PunchOut.HasValue) return r.PunchOut.Value.Date == r.WorkDate.Date ? r.PunchOut.Value.TimeOfDay.TotalHours : 0;
+                        if (r.LunchOut.HasValue && !r.PunchOut.HasValue) return r.LunchOut.Value.Date == r.WorkDate.Date ? r.LunchOut.Value.TimeOfDay.TotalHours : 0;
                         return 0;
                     });
 
@@ -235,10 +243,14 @@ namespace ARISHrms.Web
                     else if (maxOutHour >= 16.5 && maxOutHour < 17.5) { targetStdOut = record.WorkDate.AddHours(17); }
                 }
 
+                // time since the start of the work date: a punch after midnight (overtime until 04:00) is 28:00,
+                // so it counts as night work and as an "out", never as an early (casting) start
+                TimeSpan T(DateTime x) => x - record.WorkDate.Date;
+
                 bool isModified = false;
-                bool hasEarlyCastingPunch = p.Any(x => x.TimeOfDay >= new TimeSpan(4, 0, 0) && x.TimeOfDay <= new TimeSpan(7, 45, 0));
-                bool hasNightPunches = p.Any(x => x.TimeOfDay < new TimeSpan(6, 0, 0) || x.TimeOfDay > new TimeSpan(21, 30, 0));
-                bool isSkippedLunch = p.Count == 2 && p[0].TimeOfDay < new TimeSpan(11, 0, 0) && p[1].TimeOfDay >= new TimeSpan(14, 30, 0);
+                bool hasEarlyCastingPunch = p.Any(x => T(x) >= new TimeSpan(4, 0, 0) && T(x) <= new TimeSpan(7, 45, 0));
+                bool hasNightPunches = p.Any(x => T(x) < new TimeSpan(6, 0, 0) || T(x) > new TimeSpan(21, 30, 0));
+                bool isSkippedLunch = p.Count == 2 && T(p[0]) < new TimeSpan(11, 0, 0) && T(p[1]) >= new TimeSpan(14, 30, 0);
 
                 if (hasEarlyCastingPunch)
                 {
@@ -266,10 +278,10 @@ namespace ARISHrms.Web
                 }
                 else if (p.Count < 4 && (record.IsException || isSkippedLunch))
                 {
-                    bool hasIn = p.Any(x => x.TimeOfDay < new TimeSpan(11, 0, 0));
-                    bool hasLOut = p.Any(x => x.TimeOfDay >= new TimeSpan(11, 0, 0) && x.TimeOfDay <= new TimeSpan(12, 45, 0));
-                    bool hasLIn = p.Any(x => x.TimeOfDay > new TimeSpan(12, 45, 0) && x.TimeOfDay < new TimeSpan(15, 0, 0));
-                    bool hasOut = p.Any(x => x.TimeOfDay >= new TimeSpan(15, 0, 0));
+                    bool hasIn = p.Any(x => T(x) < new TimeSpan(11, 0, 0));
+                    bool hasLOut = p.Any(x => T(x) >= new TimeSpan(11, 0, 0) && T(x) <= new TimeSpan(12, 45, 0));
+                    bool hasLIn = p.Any(x => T(x) > new TimeSpan(12, 45, 0) && T(x) < new TimeSpan(15, 0, 0));
+                    bool hasOut = p.Any(x => T(x) >= new TimeSpan(15, 0, 0));
 
                     if (!hasOut && p.Count < 4) p.Add(targetStdOut);
                     if (!hasLIn && p.Count < 4) p.Add(stdLIn);
@@ -404,7 +416,8 @@ namespace ARISHrms.Web
         {
             using var c = Open();
             var records = c.Query<DailyAttendance>("SELECT * FROM DailyAttendance").Where(r => r.WorkDate.Date == fromDate.Date).ToList();
-            DateTime? Swap(DateTime? t) => t.HasValue ? new DateTime(toDate.Year, toDate.Month, toDate.Day, t.Value.Hour, t.Value.Minute, t.Value.Second) : (DateTime?)null;
+            // every punch moves by the same number of days, so a punch after midnight stays on the next day
+            DateTime? Swap(DateTime? t) => t.HasValue ? t.Value.Add(toDate.Date - fromDate.Date) : (DateTime?)null;
 
             using var tx = c.BeginTransaction();
             foreach (var r in records)
