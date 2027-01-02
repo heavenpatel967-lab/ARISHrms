@@ -117,10 +117,29 @@
     </div>
     @if (admin)
     {
-        <form method="post" asp-page-handler="ExportFolder" asp-route-all="@(Model.All ? "true" : null)" asp-route-q="@Model.Q" class="row" style="margin-top:8px">
+        <form method="post" asp-page-handler="ExportFolder" asp-route-all="@(Model.All ? "true" : null)" asp-route-q="@Model.Q"
+              asp-route-date="@Model.Date" asp-route-cat="@Model.Cat" asp-route-shift="@Model.Shift" asp-route-exc="@Model.Exc"
+              asp-route-sort="@Model.Sort" asp-route-dir="@Model.Dir" class="row" style="margin-top:8px">
             <input class="grow" type="text" name="folder" value="@Model.ExportFolder" placeholder="Folder on the office PC, e.g. D:\EasyPay\Import" />
             <button class="btn small" style="background:#0F172A" type="submit">Save on the PC</button>
         </form>
+        <form method="post" asp-page-handler="NightFormat" asp-route-all="@(Model.All ? "true" : null)" asp-route-q="@Model.Q"
+              asp-route-date="@Model.Date" asp-route-cat="@Model.Cat" asp-route-shift="@Model.Shift" asp-route-exc="@Model.Exc"
+              asp-route-sort="@Model.Sort" asp-route-dir="@Model.Dir" class="row" style="margin-top:8px" id="nightFormat">
+            <b>Overtime after midnight</b>
+            <select name="on" data-autosave>
+                <option value="false" selected="@(Model.NightOnWorkDate ? null : "selected")">with its own date: 02/12 04:01 (normal)</option>
+                <option value="true" selected="@(Model.NightOnWorkDate ? "selected" : null)">on the day it started: 01/12 28:01 (for EasyPay)</option>
+            </select>
+        </form>
+        <p class="muted" style="margin:4px 0 0">
+            Example: the OUT at 04:01 on 02/12 of someone who came on 01/12. "On the day it started" puts it in the 01/12 file
+            as 01/12 28:01 (24 + 4 hours), so EasyPay keeps it with 01/12. Test one day in EasyPay first.
+        </p>
+    }
+    else if (Model.NightOnWorkDate)
+    {
+        <p class="muted" style="margin:8px 0 0">Overtime after midnight is written on the day it started (02/12 04:01 → 01/12 28:01).</p>
     }
 </div>
 

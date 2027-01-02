@@ -25,7 +25,7 @@ namespace ARISHrms.Services
                 {
                     string datePart = line.Substring(0, 6);
                     string timePart = line.Substring(8, 4);
-                    DateTime punchTime = DateTime.ParseExact(datePart + timePart, "ddMMyyHHmm", CultureInfo.InvariantCulture);
+                    DateTime punchTime = ParsePunchTime(datePart, timePart);
 
                     string rawEmpCode = line.Substring(13).Trim();
                     string finalEmpCode = int.Parse(rawEmpCode).ToString("D4");
@@ -44,6 +44,21 @@ namespace ARISHrms.Services
                 string sql = "INSERT INTO RawPunches (EmpCode, PunchTime) VALUES (@EmpCode, @PunchTime);";
                 connection.Execute(sql, punchesToSave);
             }
+        }
+
+        /// <summary>
+        /// "ddMMyy" + "HHmm" of a .ddd line. Hours 24 to 47 are the next day: the web export can write overtime after
+        /// midnight on the work date ("011226012801" = 01/12 + 28:01 = 02/12 04:01), so such files read back the same.
+        /// </summary>
+        public static DateTime ParsePunchTime(string datePart, string timePart)
+        {
+            var inv = CultureInfo.InvariantCulture;
+            DateTime day = DateTime.ParseExact(datePart, "ddMMyy", inv);
+            if (timePart.Length != 4) throw new FormatException("The time is not 4 digits: " + timePart);
+            int hh = int.Parse(timePart.Substring(0, 2), NumberStyles.None, inv);
+            int mm = int.Parse(timePart.Substring(2, 2), NumberStyles.None, inv);
+            if (hh > 47 || mm > 59) throw new FormatException("Not a valid time: " + timePart);
+            return day.AddHours(hh).AddMinutes(mm);
         }
 
         public static int ParseEmployeesFromDbf(string filePath)

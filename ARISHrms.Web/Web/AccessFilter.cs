@@ -220,6 +220,7 @@ namespace ARISHrms.Web
                 .Post("ImportFolderPath", Admin, "Changed import folder")
                 .Post("Clear", Admin, "Cleared all punches")
                 .Post("ExportFolder", Admin, "Saved final .ddd files on the PC")
+                .Post("NightFormat", Admin, "Changed the .ddd format for overtime after midnight")
                 .Get("ExportZip", "Downloaded final .ddd zip")
                 .Get("Audit", "Downloaded Auto-Fill audit CSV"),
             ["/AttendanceEdit"] = new PageRule { Name = "Attendance & Punches", Screen = "attendance", ViewNeed = "attendance.edit" }
