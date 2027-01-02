@@ -71,7 +71,7 @@ namespace ARISHrms.Web.Pages
             string[] labels = { "In", "L-Out", "L-In", "Out", "P5", "P6", "P7", "P8" };
             DateTime?[] b = { before.PunchIn, before.LunchOut, before.LunchIn, before.PunchOut, before.Punch5, before.Punch6, before.Punch7, before.Punch8 };
             DateTime?[] a = { after.PunchIn, after.LunchOut, after.LunchIn, after.PunchOut, after.Punch5, after.Punch6, after.Punch7, after.Punch8 };
-            static string Show(DateTime? x) => x.HasValue ? Ui.Hm(x) : "-";
+            string Show(DateTime? x) => x.HasValue ? Ui.Hm(x, before.WorkDate) : "-";
             var parts = new List<string>();
             for (int i = 0; i < 8; i++)
                 if (b[i] != a[i]) parts.Add($"{labels[i]} {Show(b[i])} → {Show(a[i])}");

@@ -54,6 +54,9 @@ namespace ARISHrms.Web
 
         public static string Hm(DateTime? t) => t.HasValue ? t.Value.ToString("HH:mm", CultureInfo.InvariantCulture) : "";
 
+        /// <summary>"04:01+1" when the punch is on the day after the work date (overtime after midnight).</summary>
+        public static string Hm(DateTime? t, DateTime workDate) => t.HasValue ? AttendanceProcessorService.ShowTime(t.Value, workDate) : "";
+
         public static string Date(DateTime d) => d.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);
         public static string Date(DateTime? d) => d.HasValue ? Date(d.Value) : "";
     }

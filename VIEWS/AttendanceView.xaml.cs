@@ -155,9 +155,9 @@ namespace ARISHrms.Views
                         {
                             var maxOutHour = peers.Max(r =>
                             {
-                                if (r.Punch8.HasValue) return r.Punch8.Value.TimeOfDay.TotalHours;
-                                if (r.PunchOut.HasValue) return r.PunchOut.Value.TimeOfDay.TotalHours;
-                                if (r.LunchOut.HasValue && !r.PunchOut.HasValue) return r.LunchOut.Value.TimeOfDay.TotalHours;
+                                if (r.Punch8.HasValue) return r.Punch8.Value.Date == r.WorkDate.Date ? r.Punch8.Value.TimeOfDay.TotalHours : 0;
+                                if (r.PunchOut.HasValue) return r.PunchOut.Value.Date == r.WorkDate.Date ? r.PunchOut.Value.TimeOfDay.TotalHours : 0;
+                                if (r.LunchOut.HasValue && !r.PunchOut.HasValue) return r.LunchOut.Value.Date == r.WorkDate.Date ? r.LunchOut.Value.TimeOfDay.TotalHours : 0;
                                 return 0;
                             });
 
@@ -166,10 +166,14 @@ namespace ARISHrms.Views
                             else if (maxOutHour >= 16.5 && maxOutHour < 17.5) { targetStdOut = record.WorkDate.AddHours(17); }
                         }
 
+                        // time since the start of the work date: a punch after midnight (overtime until 04:00) is 28:00,
+                        // so it counts as night work and as an "out", never as an early (casting) start
+                        TimeSpan T(DateTime x) => x - record.WorkDate.Date;
+
                         bool isModified = false;
-                        bool hasEarlyCastingPunch = p.Any(x => x.TimeOfDay >= new TimeSpan(4, 0, 0) && x.TimeOfDay <= new TimeSpan(7, 45, 0));
-                        bool hasNightPunches = p.Any(x => x.TimeOfDay < new TimeSpan(6, 0, 0) || x.TimeOfDay > new TimeSpan(21, 30, 0));
-                        bool isSkippedLunch = p.Count == 2 && p[0].TimeOfDay < new TimeSpan(11, 0, 0) && p[1].TimeOfDay >= new TimeSpan(14, 30, 0);
+                        bool hasEarlyCastingPunch = p.Any(x => T(x) >= new TimeSpan(4, 0, 0) && T(x) <= new TimeSpan(7, 45, 0));
+                        bool hasNightPunches = p.Any(x => T(x) < new TimeSpan(6, 0, 0) || T(x) > new TimeSpan(21, 30, 0));
+                        bool isSkippedLunch = p.Count == 2 && T(p[0]) < new TimeSpan(11, 0, 0) && T(p[1]) >= new TimeSpan(14, 30, 0);
 
                         if (hasEarlyCastingPunch)
                         {
@@ -197,10 +201,10 @@ namespace ARISHrms.Views
                         }
                         else if (p.Count < 4 && (record.IsException || isSkippedLunch))
                         {
-                            bool hasIn = p.Any(x => x.TimeOfDay < new TimeSpan(11, 0, 0));
-                            bool hasLOut = p.Any(x => x.TimeOfDay >= new TimeSpan(11, 0, 0) && x.TimeOfDay <= new TimeSpan(12, 45, 0));
-                            bool hasLIn = p.Any(x => x.TimeOfDay > new TimeSpan(12, 45, 0) && x.TimeOfDay < new TimeSpan(15, 0, 0));
-                            bool hasOut = p.Any(x => x.TimeOfDay >= new TimeSpan(15, 0, 0));
+                            bool hasIn = p.Any(x => T(x) < new TimeSpan(11, 0, 0));
+                            bool hasLOut = p.Any(x => T(x) >= new TimeSpan(11, 0, 0) && T(x) <= new TimeSpan(12, 45, 0));
+                            bool hasLIn = p.Any(x => T(x) > new TimeSpan(12, 45, 0) && T(x) < new TimeSpan(15, 0, 0));
+                            bool hasOut = p.Any(x => T(x) >= new TimeSpan(15, 0, 0));
 
                             if (!hasOut && p.Count < 4) p.Add(targetStdOut);
                             if (!hasLIn && p.Count < 4) p.Add(stdLIn);
@@ -589,7 +593,8 @@ namespace ARISHrms.Views
                         {
                             record.WorkDate = toDate;
 
-                            DateTime? SwapTime(DateTime? t) => t.HasValue ? new DateTime(toDate.Year, toDate.Month, toDate.Day, t.Value.Hour, t.Value.Minute, t.Value.Second) : (DateTime?)null;
+                            // every punch moves by the same number of days, so a punch after midnight stays on the next day
+                            DateTime? SwapTime(DateTime? t) => t.HasValue ? t.Value.Add(toDate.Date - fromDate.Date) : (DateTime?)null;
 
                             record.PunchIn = SwapTime(record.PunchIn);
                             record.LunchOut = SwapTime(record.LunchOut);

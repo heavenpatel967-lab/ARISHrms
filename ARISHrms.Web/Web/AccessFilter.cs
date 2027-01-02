@@ -215,6 +215,7 @@ namespace ARISHrms.Web
                 .Post("ImportUpload", "attendance.import", "Imported punches (upload)")
                 .Post("ImportFolder", "attendance.import", "Imported punches (office PC folder)")
                 .Post("ImportDbf", "attendance.dbf", "Imported employee master (.dbf)")
+                .Post("Reprocess", "attendance.import", "Processed punches again")
                 .Post("AutoCorrect", "attendance.autofill", "Auto-Fill OUTs")
                 .Post("ImportFolderPath", Admin, "Changed import folder")
                 .Post("Clear", Admin, "Cleared all punches")

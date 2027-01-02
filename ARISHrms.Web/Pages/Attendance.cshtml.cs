@@ -90,7 +90,8 @@ namespace ARISHrms.Web.Pages
         }
 
         /// <summary>
-        /// The punch in a time column as minutes after midnight: the same HH:mm the table shows, so all dates sort together.
+        /// The punch in a time column as minutes after the start of its work date: the same HH:mm the table shows, so all
+        /// dates sort together, and overtime after midnight ("04:01+1" = 28:01) sorts after the evening.
         /// A blank punch counts as the smallest: first going up, last going down.
         /// </summary>
         private static int? PunchTime(DailyAttendance r, string col)
@@ -107,7 +108,7 @@ namespace ARISHrms.Web.Pages
                 "p8" => r.Punch8,
                 _ => null
             };
-            return t.HasValue ? t.Value.Hour * 60 + t.Value.Minute : (int?)null;
+            return t.HasValue ? (int)Math.Floor((t.Value - r.WorkDate.Date).TotalMinutes) : (int?)null;
         }
 
         private static long CodeOrder(string code)
@@ -177,8 +178,8 @@ namespace ARISHrms.Web.Pages
                 if (paths.Count == 0) { TempData["Err"] = "Please choose one or more .ddd / .ren files."; return Back(); }
 
                 ActivityLog.Note(HttpContext, "Files: " + string.Join(", ", files.Select(f => f.FileName)));
-                AttendanceTools.ImportPunchFiles(paths);
-                TempData["Msg"] = $"Punches imported and processed successfully! ({paths.Count} file(s))";
+                var done = AttendanceTools.ImportPunchFiles(paths);
+                TempData["Msg"] = $"Punches imported and processed successfully! ({paths.Count} file(s))" + NightNote(done);
             }
             catch (Exception ex) { TempData["Err"] = "Error: " + ex.Message; }
             finally { foreach (var t in tokens) UploadStash.Delete(t); }
@@ -196,8 +197,8 @@ namespace ARISHrms.Web.Pages
             ActivityLog.Note(HttpContext, $"Folder: {folder}\nFiles: " + string.Join(", ", paths.Select(Path.GetFileName)));
             try
             {
-                AttendanceTools.ImportPunchFiles(paths);
-                TempData["Msg"] = $"Punches imported and processed successfully! ({paths.Count} file(s))";
+                var done = AttendanceTools.ImportPunchFiles(paths);
+                TempData["Msg"] = $"Punches imported and processed successfully! ({paths.Count} file(s))" + NightNote(done);
             }
             catch (Exception ex) { TempData["Err"] = "Error: " + ex.Message; }
             return Back();
@@ -211,6 +212,28 @@ namespace ARISHrms.Web.Pages
             ActivityLog.Note(HttpContext, $"Import folder: {AttendanceTools.GetSetting("LastImportPath") ?? "(not set)"} → {folder}");
             AttendanceTools.SetSetting("LastImportPath", folder);
             TempData["Msg"] = "Import folder saved.";
+            return Back();
+        }
+
+        private static string NightNote(AttendanceProcessorService.ProcessResult r) =>
+            r.NightPunchesMoved > 0 ? $" {r.NightPunchesMoved} punch(es) after midnight went with the day before (overtime)." : "";
+
+        /// <summary>
+        /// Builds all attendance records again from the punches that are already imported - the same as an import does,
+        /// without adding any file (importing the same file again would add its punches twice).
+        /// </summary>
+        public IActionResult OnPostReprocess()
+        {
+            try
+            {
+                var before = AttendanceTools.CountRecords();
+                var r = AttendanceProcessorService.ProcessRawPunches();
+                ActivityLog.Note(HttpContext, $"Records: {before.records} → {r.Records}, exceptions: {before.exceptions} → {r.Exceptions}");
+                ActivityLog.Note(HttpContext, $"Punches after midnight put on the day before (overtime): {r.NightPunchesMoved}");
+                TempData["Msg"] = $"All imported punches were processed again: {r.Records} record(s), {r.Exceptions} exception(s)." + NightNote(r) +
+                                  " Run Auto-Fill OUTs again if you use it.";
+            }
+            catch (Exception ex) { TempData["Err"] = "Error: " + ex.Message; }
             return Back();
         }
 
