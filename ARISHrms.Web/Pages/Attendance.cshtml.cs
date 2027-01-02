@@ -31,6 +31,8 @@ namespace ARISHrms.Web.Pages
         public string ImportFolder { get; private set; }
         public List<FileInfo> FolderFiles { get; private set; } = new List<FileInfo>();
         public string ExportFolder { get; private set; }
+        /// <summary>The .ddd export writes overtime after midnight on the work date as 24+ hours (AttendanceTools.NightOnWorkDate).</summary>
+        public bool NightOnWorkDate { get; private set; }
         public string AuditToken { get; private set; }
 
         // available filter values (for the dropdowns)
@@ -47,15 +49,7 @@ namespace ARISHrms.Web.Pages
             AvailCats = all.Select(r => r.Category ?? "").Where(c => c.Length > 0).Distinct().OrderBy(x => x).ToList();
             AvailShifts = all.Select(r => r.Shift ?? "").Where(s => s.Length > 0).Distinct().OrderBy(x => x).ToList();
 
-            // apply additional filters
-            if (!string.IsNullOrWhiteSpace(Date))
-                all = all.Where(r => r.WorkDate.ToString("yyyy-MM-dd") == Date).ToList();
-            if (!string.IsNullOrWhiteSpace(Cat))
-                all = all.Where(r => string.Equals(r.Category, Cat, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (!string.IsNullOrWhiteSpace(Shift))
-                all = all.Where(r => string.Equals(r.Shift, Shift, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (Exc == "1") all = all.Where(r => r.IsException).ToList();
-            else if (Exc == "0") all = all.Where(r => !r.IsException).ToList();
+            all = ApplyFilters(all);
 
             // sort
             bool desc = string.Equals(Dir, "desc", StringComparison.OrdinalIgnoreCase);
@@ -86,6 +80,7 @@ namespace ARISHrms.Web.Pages
             ImportFolder = AttendanceTools.GetSetting("LastImportPath");
             try { FolderFiles = AttendanceTools.PunchFilesIn(ImportFolder); } catch { }
             ExportFolder = AttendanceTools.GetSetting("LastExportPath");
+            NightOnWorkDate = AttendanceTools.NightOnWorkDate;
             if (UploadStash.Find(audit) != null) AuditToken = audit;
         }
 
@@ -109,6 +104,20 @@ namespace ARISHrms.Web.Pages
                 _ => null
             };
             return t.HasValue ? (int)Math.Floor((t.Value - r.WorkDate.Date).TotalMinutes) : (int?)null;
+        }
+
+        /// <summary>The date / CAT / Shift / exceptions filters of the page (the list and both exports use them).</summary>
+        private List<DailyAttendance> ApplyFilters(List<DailyAttendance> rows)
+        {
+            if (!string.IsNullOrWhiteSpace(Date))
+                rows = rows.Where(r => r.WorkDate.ToString("yyyy-MM-dd") == Date).ToList();
+            if (!string.IsNullOrWhiteSpace(Cat))
+                rows = rows.Where(r => string.Equals(r.Category, Cat, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (!string.IsNullOrWhiteSpace(Shift))
+                rows = rows.Where(r => string.Equals(r.Shift, Shift, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (Exc == "1") rows = rows.Where(r => r.IsException).ToList();
+            else if (Exc == "0") rows = rows.Where(r => !r.IsException).ToList();
+            return rows;
         }
 
         private static long CodeOrder(string code)
@@ -311,18 +320,9 @@ namespace ARISHrms.Web.Pages
 
         public IActionResult OnGetExportZip()
         {
-            // load with the same filters the page is currently showing
-            var rows = AttendanceTools.Load(All, Q);
-            if (!string.IsNullOrWhiteSpace(Date))
-                rows = rows.Where(r => r.WorkDate.ToString("yyyy-MM-dd") == Date).ToList();
-            if (!string.IsNullOrWhiteSpace(Cat))
-                rows = rows.Where(r => string.Equals(r.Category, Cat, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (!string.IsNullOrWhiteSpace(Shift))
-                rows = rows.Where(r => string.Equals(r.Shift, Shift, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (Exc == "1") rows = rows.Where(r => r.IsException).ToList();
-            else if (Exc == "0") rows = rows.Where(r => !r.IsException).ToList();
-
-            var files = AttendanceTools.BuildDddFiles(rows);
+            // the same records the page is showing (all pages)
+            var rows = ApplyFilters(AttendanceTools.Load(All, Q));
+            var files = AttendanceTools.BuildDddFiles(rows, AttendanceTools.NightOnWorkDate);
             if (files.Count == 0) { TempData["Err"] = "There are no records currently displayed to export."; return Back(); }
             return File(AttendanceTools.Zip(files), "application/zip", $"Final_ddd_{DateTime.Now:ddMMyyyy_HHmm}.zip");
         }
@@ -334,13 +334,27 @@ namespace ARISHrms.Web.Pages
             if (folder.Length == 0 || !Directory.Exists(folder)) { TempData["Err"] = "That folder does not exist on the office PC."; return Back(); }
             try
             {
-                var files = AttendanceTools.BuildDddFiles(AttendanceTools.Load(All, Q));
+                // the same records the page is showing, like Download .zip (before, the filters were left out here)
+                var files = AttendanceTools.BuildDddFiles(ApplyFilters(AttendanceTools.Load(All, Q)), AttendanceTools.NightOnWorkDate);
                 if (files.Count == 0) { TempData["Err"] = "There are no records currently displayed to export."; return Back(); }
+                ActivityLog.Note(HttpContext, $"Folder: {folder}\nFiles: {string.Join(", ", files.Keys.OrderBy(k => k))}");
                 AttendanceTools.SaveToFolder(files, folder);
                 AttendanceTools.SetSetting("LastExportPath", folder);
                 TempData["Msg"] = $"Successfully generated {files.Count} daily .ddd file(s) in {folder}";
             }
             catch (Exception ex) { TempData["Err"] = "Error exporting files: " + ex.Message; }
+            return Back();
+        }
+
+        /// <summary>Admins only (AccessFilter): how the .ddd export writes overtime after midnight.</summary>
+        public IActionResult OnPostNightFormat(bool on)
+        {
+            bool before = AttendanceTools.NightOnWorkDate;
+            AttendanceTools.NightOnWorkDate = on;
+            string Name(bool x) => x ? "on the work date as 24+ hours (01/12 28:01)" : "with its own date (02/12 04:01)";
+            if (before == on) ActivityLog.Unchanged(HttpContext, "Already " + Name(on));
+            else ActivityLog.Note(HttpContext, $"Overtime after midnight in the .ddd export: {Name(before)} → {Name(on)}");
+            TempData["Msg"] = "The .ddd export now writes overtime after midnight " + Name(on) + ".";
             return Back();
         }
 

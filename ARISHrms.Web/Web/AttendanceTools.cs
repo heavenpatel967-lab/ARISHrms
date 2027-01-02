@@ -345,17 +345,30 @@ namespace ARISHrms.Web
 
         // ---------------- export final .ddd ----------------
 
-        /// <summary>One "ddMMyy01.ddd" file per day for the given records, same line format as the desktop export.</summary>
-        public static Dictionary<string, List<string>> BuildDddFiles(IEnumerable<DailyAttendance> records)
+        /// <summary>
+        /// Setting for the .ddd export: a punch after midnight (overtime until 04:01 on the record of 01/12) is written on
+        /// the work date with the hours counted on from 24 ("011226012801" = 01/12, 28:01), so payroll software that files
+        /// each punch under the date on its line keeps it with 01/12. Off = the punch keeps its own date ("021226010401").
+        /// </summary>
+        public static bool NightOnWorkDate
+        {
+            get => GetSetting("DddNightOnWorkDate") == "1";
+            set => SetSetting("DddNightOnWorkDate", value ? "1" : "0");
+        }
+
+        /// <summary>One "ddMMyy01.ddd" file per work date for the given records, same line format as the desktop export.</summary>
+        public static Dictionary<string, List<string>> BuildDddFiles(IEnumerable<DailyAttendance> records, bool nightOnWorkDate = false)
         {
             var files = new Dictionary<string, List<string>>();
             foreach (var dateGroup in records.GroupBy(r => r.WorkDate.Date))
             {
-                var lines = new List<string>();
+                var lines = new List<(DateTime at, string line)>();
                 void Add(DateTime? t, string empCode)
                 {
                     if (!t.HasValue) return;
-                    lines.Add($"{t.Value.ToString("ddMMyy", CultureInfo.InvariantCulture)}01{t.Value.ToString("HHmm", CultureInfo.InvariantCulture)} {(empCode ?? "").PadLeft(8, '0')}");
+                    // sorted to the minute, like the lines say (and like before)
+                    var v = t.Value;
+                    lines.Add((new DateTime(v.Year, v.Month, v.Day, v.Hour, v.Minute, 0), DddLine(v, dateGroup.Key, empCode, nightOnWorkDate)));
                 }
                 foreach (var r in dateGroup)
                 {
@@ -363,10 +376,19 @@ namespace ARISHrms.Web
                     Add(r.Punch5, r.EmpCode); Add(r.Punch6, r.EmpCode); Add(r.Punch7, r.EmpCode); Add(r.Punch8, r.EmpCode);
                 }
                 if (lines.Count == 0) continue;
-                var sorted = lines.OrderBy(l => DateTime.ParseExact(l.Substring(0, 6) + l.Substring(8, 4), "ddMMyyHHmm", CultureInfo.InvariantCulture)).ToList();
-                files[$"{dateGroup.Key.ToString("ddMMyy", CultureInfo.InvariantCulture)}01.ddd"] = sorted;
+                files[$"{dateGroup.Key.ToString("ddMMyy", CultureInfo.InvariantCulture)}01.ddd"] = lines.OrderBy(x => x.at).Select(x => x.line).ToList();
             }
             return files;
+        }
+
+        /// <summary>"ddMMyy" + "01" + "HHmm" + " " + 8-digit code; see NightOnWorkDate for a punch on the next day.</summary>
+        public static string DddLine(DateTime t, DateTime workDate, string empCode, bool nightOnWorkDate)
+        {
+            var inv = CultureInfo.InvariantCulture;
+            string code = (empCode ?? "").PadLeft(8, '0');
+            if (nightOnWorkDate && t.Date == workDate.Date.AddDays(1))
+                return workDate.ToString("ddMMyy", inv) + "01" + (t.Hour + 24).ToString("00", inv) + t.Minute.ToString("00", inv) + " " + code;
+            return t.ToString("ddMMyy", inv) + "01" + t.ToString("HHmm", inv) + " " + code;
         }
 
         public static byte[] Zip(Dictionary<string, List<string>> files)

@@ -50,7 +50,15 @@ Every screen of the desktop app.
     already imported, the same as an import does, without adding a file. Importing the same file again would add its
     punches twice. Changes from Auto-Fill OUTs and Edit selected are redone from the original punches, so run
     Auto-Fill OUTs again afterwards.
-  - Export final .ddd, as a .zip download or saved into a folder on the PC.
+  - Export final .ddd, as a .zip download or saved into a folder on the PC. Both export the records the list is
+    showing (date, CAT, Shift and exception filters, all pages), one file per work date.
+  - **Overtime after midnight in the export** (admins choose it in the export box, everyone's export uses it):
+    - *with its own date* (the normal way): the 04:01 of 02/12 that goes with 01/12 is in the 01/12 file as
+      `021226010401`. EasyPay puts such a line on 02/12.
+    - *on the day it started* (for EasyPay): it is written on the work date with 24 added to the hours,
+      `011226012801` = 01/12, 28:01. Only punches of the next day are written like that.
+    Try one day in EasyPay first. Importing such a file here reads `28:01` back as 02/12 04:01. The desktop app's
+    own export always writes each punch with its own date.
 - **Monthly attendance summary:** present, week offs, absent, OT, late, early out, missing punch, day by day.
   You can change the week-off day and the OT rounding. Excel export and Print / PDF.
 - **Late / Absent / History** from MONDATA.DBF, each with Excel export.
